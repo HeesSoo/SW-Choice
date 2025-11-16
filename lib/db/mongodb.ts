@@ -38,6 +38,7 @@ export async function connectDB() {
   try {
     cached.conn = await cached.promise;
   } catch (e) {
+    console.error(e);
     cached.promise = null;
     throw e;
   }
