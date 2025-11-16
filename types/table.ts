@@ -4,6 +4,8 @@ export interface Column<T> {
   editable?: boolean;
   render?: (value: any, row: T) => string;
   width?: string;
+  inputType?: 'text' | 'select' | 'date';
+  options?: Array<{ label: string; value: string }>;
 }
 
 export interface TableConfig<T> {
