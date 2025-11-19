@@ -29,6 +29,11 @@ const columns: Column<Product>[] = [
     editable: true,
     inputType: 'select',
     options: Object.entries(Brand).map(([label, value]) => ({ label, value })),
+    render: (value) => {
+      // value는 "cm" 같은 영문 코드, 이를 한글로 변환
+      const brandLabel = Object.keys(Brand).find(key => Brand[key as keyof typeof Brand] === value) || value;
+      return `<span class="font-semibold text-gray-800">${brandLabel}</span>`;
+    },
   },
   {
     key: 'stock',
@@ -114,7 +119,7 @@ export default function InventoryPage() {
       salePrice: 0,
     };
 
-    setProducts([...products, newProduct]);
+    setProducts([newProduct, ...products]);
   };
 
   if (loading) {

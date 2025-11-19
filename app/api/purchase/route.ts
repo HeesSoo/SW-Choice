@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/mongodb";
 import { Purchase } from "@/models/Purchase";
+import { Product } from "@/models/Product";
 
 export async function GET(request: NextRequest) {
   try {
@@ -48,7 +49,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// TODO : 매입이 추가되면 재고관리도 알아서 올라가게 설정.
 export async function PUT(request: NextRequest) {
   try {
     await connectDB();
@@ -64,14 +64,40 @@ export async function PUT(request: NextRequest) {
 
       for (const item of body) {
         try {
+          // name과 brand로 Product 찾거나 생성
+          let product = await Product.findOne({ name: item.name, brand: item.brand });
+
+          if (!product) {
+            // Product가 없으면 생성
+            product = await Product.create({
+              name: item.name,
+              brand: item.brand,
+              stock: 0,
+              purchasePrice: item.unitPrice || 0,
+              salePrice: 0,
+            });
+          }
+
+          // productId 설정
+          const itemWithProductId = { ...item, productId: product._id };
+
           if (item._id) {
-            // 업데이트
-            const { _id, ...updateData } = item;
+            // 업데이트 - 매입 수정 시 재고는 변경하지 않음 (최초 생성 시에만 재고 증가)
+            const { _id, ...updateData } = itemWithProductId;
             const updated = await Purchase.findByIdAndUpdate(_id, updateData, { new: true });
             results.updated.push(updated);
           } else {
-            // 생성
-            const created = await Purchase.create(item);
+            // 생성 - 매입 수량만큼 재고 증가
+            const created = await Purchase.create(itemWithProductId);
+
+            // Product 재고 증가
+            if (itemWithProductId.quantity) {
+              await Product.findByIdAndUpdate(
+                product._id,
+                { $inc: { stock: itemWithProductId.quantity } }
+              );
+            }
+
             results.created.push(created);
           }
         } catch (error: any) {
@@ -83,8 +109,24 @@ export async function PUT(request: NextRequest) {
     } else {
       // 단일 항목 처리
       const { _id, ...updateData } = body;
-      const purchase = await Purchase.findByIdAndUpdate(_id, updateData, { new: true });
-      return NextResponse.json(purchase);
+
+      if (_id) {
+        // 업데이트 - 매입 수정 시 재고는 변경하지 않음 (최초 생성 시에만 재고 증가)
+        const purchase = await Purchase.findByIdAndUpdate(_id, updateData, { new: true });
+        return NextResponse.json(purchase);
+      } else {
+        // 생성 - 매입 수량만큼 재고 증가
+        const created = await Purchase.create(body);
+
+        if (body.productId && body.quantity) {
+          await Product.findByIdAndUpdate(
+            body.productId,
+            { $inc: { stock: body.quantity } }
+          );
+        }
+
+        return NextResponse.json(created, { status: 201 });
+      }
     }
   } catch (error) {
     return NextResponse.json({ error: "Failed to update purchase" }, { status: 500 });
@@ -96,7 +138,10 @@ export async function DELETE(request: NextRequest) {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
+
+    // 매입 삭제 시 재고는 복원하지 않음 (매입은 영구적인 재고 증가)
     await Purchase.findByIdAndDelete(id);
+
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: "Failed to delete purchase" }, { status: 500 });

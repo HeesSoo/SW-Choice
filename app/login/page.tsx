@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { PageLayout } from '@/components/PageLayout';
 import { Spinner } from '@/components/Spinner';
 import axios from '@/lib/axios';
-import { redirect } from 'next/navigation';
 
 export default function PurchasePage() {
   const [id, setId] = useState<string>('');
@@ -19,18 +18,24 @@ export default function PurchasePage() {
     );
   }
 
+  const handleInputLogin = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+        handleLogin();
+    }
+  }
+
   const handleLogin = async () => {
     setLoading(true);
     try {
         const res = await axios.post('/login', { id: id, password: password });
         console.log('Login Response >>>> ', res);
         if (res?.data) {
-            redirect('/');
+            // 서버에서 설정한 쿠키가 반영되도록 window.location 사용
+            window.location.href = '/';
         }
     } catch (err) {
         // alert(err?.message);
         console.error('err >>> ', err);
-    } finally {
         setLoading(false);
     }
   }
@@ -60,6 +65,7 @@ export default function PurchasePage() {
                         <input
                             className="w-full h-[46px] border-0 border-b border-g200 pl-[4px] text-base focus:outline-none focus:border-ePrimary transition-colors"
                             value={id}
+                            onKeyDown={handleInputLogin}
                             onChange={(e) => setId(e.target.value)}
                         />
                     </div>
@@ -75,6 +81,7 @@ export default function PurchasePage() {
                             className="w-full h-[46px] border-0 border-b border-g200 pl-[4px] text-base focus:outline-none focus:border-ePrimary transition-colors"
                             type="password"
                             value={password}
+                            onKeyDown={handleInputLogin}
                             onChange={(e) => setPassword(e.target.value)}
                         />
                     </div>

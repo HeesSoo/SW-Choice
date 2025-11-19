@@ -1,10 +1,10 @@
 export interface Column<T> {
   key: keyof T;
   label: string;
-  editable?: boolean;
+  editable?: boolean | ((row: T) => boolean);
   render?: (value: any, row: T) => string;
   width?: string;
-  inputType?: 'text' | 'select' | 'date';
+  inputType?: 'text' | 'select' | 'date' | 'textarea';
   options?: Array<{ label: string; value: string }>;
 }
 

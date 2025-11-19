@@ -11,52 +11,128 @@ import { Brand, PrintType } from '@/types/enum';
 
 interface Sale {
   _id?: string;
+  clientName: string;
   saleDate: string;
   name: string;
-  brand: string;
   quantity: number;
   unitPrice: number;
   memo: string;
   printType: string;
+  setQuantity: number;
   createdAt?: string;
 }
 
-const columns: Column<Sale>[] = [
+interface Product {
+  _id: string;
+  name: string;
+  brand: string;
+  stock: number;
+}
+
+interface Client {
+  _id: string;
+  name: string;
+}
+
+const columns = (products: Product[], clients: Client[]): Column<Sale>[] => [
   {
     key: 'saleDate',
     label: '매출 날짜',
     editable: true,
     inputType: 'date',
+    width: '180px',
+  },
+  {
+    key: 'clientName',
+    label: '거래처',
+    editable: true,
+    inputType: 'select',
+    width: '200px',
+    options: [
+      { label: '직접 입력', value: '__direct__' },
+      ...clients.map((c) => ({
+        label: c.name,
+        value: c.name
+      })),
+    ],
   },
   {
     key: 'name',
     label: '제품명',
     editable: true,
-  },
-  {
-    key: 'brand',
-    label: '브랜드',
-    editable: true,
     inputType: 'select',
-    options: Object.entries(Brand).map(([label, value]) => ({ label, value })),
+    width: '300px',
+    options: [
+      { label: '직접 입력', value: '__direct__' },
+      ...products.map((p) => ({
+        label: `${p.name} (${Brand[p.brand as keyof typeof Brand] || p.brand}) - 재고: ${p.stock}개`,
+        value: p.name
+      })),
+    ],
   },
   {
     key: 'quantity',
-    label: '수량',
+    label: '판매 건수',
     editable: true,
-    render: (value) => `<span class="font-semibold">${value}개</span>`,
+    width: '150px',
+    render: (value) => `<span class="font-semibold">${value}건</span>`,
+  },
+  {
+    key: 'setQuantity',
+    label: '세트 개수',
+    editable: true,
+    inputType: 'select',
+    width: '180px',
+    options: [
+      { label: '재고 관리 안 함', value: '0' },
+      { label: '1개 (직접 입력)', value: '1' },
+      { label: '2개 세트', value: '2' },
+      { label: '3개 세트', value: '3' },
+      { label: '4개 세트', value: '4' },
+    ],
+    render: (value) => {
+      const labels: Record<string, string> = {
+        '0': '재고 관리 안 함',
+        '1': '1개',
+        '2': '2개 세트',
+        '3': '3개 세트',
+        '4': '4개 세트',
+      };
+      const colors: Record<string, string> = {
+        '0': 'bg-gray-100 text-gray-700 border-gray-200',
+        '1': 'bg-blue-100 text-blue-700 border-blue-200',
+        '2': 'bg-green-100 text-green-700 border-green-200',
+        '3': 'bg-purple-100 text-purple-700 border-purple-200',
+        '4': 'bg-orange-100 text-orange-700 border-orange-200',
+      };
+      return `<span class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold border ${
+        colors[String(value)] || 'bg-gray-100 text-gray-800'
+      }">${labels[String(value)] || value}</span>`;
+    },
   },
   {
     key: 'unitPrice',
     label: '개당 가격',
     editable: true,
+    width: '180px',
     render: (value) => `<span class="text-gray-700">${Number(value).toLocaleString()}원</span>`,
+  },
+  {
+    key: 'totalPrice' as keyof Sale,
+    label: '총 금액',
+    editable: false,
+    width: '200px',
+    render: (value, row) => {
+      const total = row.quantity * (row.setQuantity || 1) * row.unitPrice;
+      return `<span class="text-lg font-black text-emerald-600">${total.toLocaleString()}원</span>`;
+    },
   },
   {
     key: 'printType',
     label: '인쇄 유형',
     editable: true,
     inputType: 'select',
+    width: '150px',
     options: Object.entries(PrintType).map(([label, value]) => ({ label, value })),
     render: (value) => {
       const colors: Record<string, string> = {
@@ -64,20 +140,26 @@ const columns: Column<Sale>[] = [
         자수: 'bg-gradient-to-r from-purple-100 to-pink-100 text-purple-700 border-purple-200',
         전사: 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-700 border-green-200',
       };
+
+      const printLabel = Object.keys(PrintType).find(key => PrintType[key as keyof typeof PrintType] === value) || value;
       return `<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${
         colors[value] || 'bg-gray-100 text-gray-800'
-      }">${value}</span>`;
+      }">${printLabel}</span>`;
     },
   },
   {
     key: 'memo',
     label: '메모',
     editable: true,
+    inputType: 'textarea',
+    width: '400px',
   },
 ];
 
 export default function SalesPage() {
   const [sales, setSales] = useState<Sale[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -101,8 +183,28 @@ export default function SalesPage() {
     }
   };
 
+  const fetchProducts = async () => {
+    try {
+      const { data } = await axios.get('/inventory');
+      setProducts(data);
+    } catch (error) {
+      console.error('Failed to fetch products:', error);
+    }
+  };
+
+  const fetchClients = async () => {
+    try {
+      const { data } = await axios.get('/clients');
+      setClients(data);
+    } catch (error) {
+      console.error('Failed to fetch clients:', error);
+    }
+  };
+
   useEffect(() => {
     fetchSales();
+    fetchProducts();
+    fetchClients();
   }, []);
 
   const handleBatchEdit = async (changes: Array<{ id: string; updates: Partial<Sale> }>) => {
@@ -115,7 +217,7 @@ export default function SalesPage() {
       }).filter(Boolean);
 
       if (items?.length > 0) {
-        const res = await axios.put('/sales', items);
+        await axios.put('/sales', items);
       }
 
       await fetchSales();
@@ -145,15 +247,16 @@ export default function SalesPage() {
     const today = new Date().toISOString().split('T')[0];
     const newSale: Sale = {
       saleDate: today,
+      clientName: '',
       name: '',
-      brand: 'cm',
       quantity: 0,
       unitPrice: 0,
       memo: '',
       printType: 'screen',
+      setQuantity: 1, // 기본값: 직접 입력
     };
 
-    setSales([...sales, newSale]);
+    setSales([newSale, ...sales]);
   };
 
   if (loading) {
@@ -203,7 +306,7 @@ export default function SalesPage() {
         <SearchFilter onSearch={handleSearch} />
 
         <EditableTable
-          columns={columns}
+          columns={columns(products, clients)}
           data={sales}
           onBatchEdit={handleBatchEdit}
           onDelete={handleDelete}

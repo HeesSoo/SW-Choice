@@ -7,9 +7,10 @@ export function Navigation() {
   const pathname = usePathname();
 
   const navLinks = [
-    { path: '/', label: '재고관리', icon: '📦' },
-    { path: '/purchase', label: '매입', icon: '📥' },
-    { path: '/sales', label: '매출', icon: '📈' },
+    { path: '/', label: '재고관리' },
+    { path: '/purchase', label: '매입' },
+    { path: '/sales', label: '매출' },
+    { path: '/clients', label: '거래처' },
   ];
 
   return (
@@ -38,13 +39,12 @@ export function Navigation() {
                 <Link
                   key={link.path}
                   href={link.path}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 ${
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-base transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/50 transform scale-105'
                       : 'text-gray-600 hover:bg-gray-100'
                   }`}
                 >
-                  <span className="text-lg">{link.icon}</span>
                   {link.label}
                 </Link>
               );

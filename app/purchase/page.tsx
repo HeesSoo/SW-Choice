@@ -16,27 +16,56 @@ interface Purchase {
   brand: string;
   quantity: number;
   unitPrice: number;
+  setQuantity?: number;
   createdAt?: string;
 }
 
-const columns: Column<Purchase>[] = [
+interface Product {
+  _id: string;
+  name: string;
+  brand: string;
+  stock: number;
+}
+
+const columns = (products: Product[]): Column<Purchase>[] => [
   {
     key: 'purchaseDate',
     label: '매입 날짜',
     editable: true,
     inputType: 'date',
+    width: '180px',
   },
   {
     key: 'name',
     label: '제품명',
     editable: true,
+    inputType: 'select',
+    width: '300px',
+    options: [
+      { label: '직접 입력', value: '__direct__' },
+      ...products.map((p) => ({
+        label: `${p.name} (${Object.keys(Brand).find(key => Brand[key as keyof typeof Brand] === p.brand) || p.brand}) - 재고: ${p.stock}개`,
+        value: p.name
+      })),
+    ],
   },
   {
     key: 'brand',
     label: '브랜드',
-    editable: true,
+    editable: (row) => {
+      // 직접 입력이거나 제품명이 없을 때만 편집 가능
+      const isDirectInput = !row.name || row.name === '' || row.name === '__direct__';
+      const isExistingProduct = products.some(p => p.name === row.name);
+      return isDirectInput || !isExistingProduct;
+    },
     inputType: 'select',
+    width: '180px',
     options: Object.entries(Brand).map(([label, value]) => ({ label, value })),
+    render: (value) => {
+      // value는 "cm" 같은 영문 코드, 이를 한글로 변환
+      const brandLabel = Object.keys(Brand).find(key => Brand[key as keyof typeof Brand] === value) || value;
+      return `<span class="font-semibold text-gray-800">${brandLabel}</span>`;
+    },
   },
   {
     key: 'quantity',
@@ -54,6 +83,7 @@ const columns: Column<Purchase>[] = [
 
 export default function PurchasePage() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -77,8 +107,18 @@ export default function PurchasePage() {
     }
   };
 
+  const fetchProducts = async () => {
+    try {
+      const { data } = await axios.get('/inventory');
+      setProducts(data);
+    } catch (error) {
+      console.error('Failed to fetch products:', error);
+    }
+  };
+
   useEffect(() => {
     fetchPurchases();
+    fetchProducts();
   }, []);
 
   const handleBatchEdit = async (changes: Array<{ id: string; updates: Partial<Purchase> }>) => {
@@ -87,7 +127,18 @@ export default function PurchasePage() {
       const items = changes.map((change) => {
         const purchase = purchases.find((p) => (p._id || `temp-${purchases.indexOf(p)}`) === change.id);
         if (!purchase) return null;
-        return { ...purchase, ...change.updates };
+
+        let updatedPurchase = { ...purchase, ...change.updates };
+
+        // 제품명이 변경되었고, 직접 입력이 아닌 경우 해당 제품의 브랜드로 자동 설정
+        if (change.updates.name && change.updates.name !== '__direct__') {
+          const selectedProduct = products.find(p => p.name === change.updates.name);
+          if (selectedProduct) {
+            updatedPurchase = { ...updatedPurchase, brand: selectedProduct.brand };
+          }
+        }
+
+        return updatedPurchase;
       }).filter(Boolean);
 
       if (items.length > 0) {
@@ -95,6 +146,7 @@ export default function PurchasePage() {
       }
 
       await fetchPurchases();
+      await fetchProducts(); // 재고가 업데이트되었을 수 있으므로 제품 목록도 다시 가져옴
     } catch (error) {
       console.error('Failed to update purchases:', error);
     }
@@ -110,7 +162,9 @@ export default function PurchasePage() {
     }
   };
 
-  const totalAmount = purchases.reduce((sum, p) => sum + p.quantity * p.unitPrice, 0);
+  const totalAmount = purchases.reduce((sum, p) => sum + p.quantity * p.unitPrice * (typeof p.setQuantity === "number" && p.setQuantity > 0
+        ? p.setQuantity
+        : 1), 0);
 
   const handleAddPurchase = () => {
     if (!isEditMode) {
@@ -127,7 +181,7 @@ export default function PurchasePage() {
       unitPrice: 0,
     };
 
-    setPurchases([...purchases, newPurchase]);
+    setPurchases([newPurchase, ...purchases]);
   };
 
   if (loading) {
@@ -153,9 +207,10 @@ export default function PurchasePage() {
             <p className="text-gray-600 mt-1">제품 매입 내역을 관리합니다</p>
           </div>
           <div className="flex items-center gap-4">
-            <div className="bg-gradient-to-r from-blue-50 to-cyan-50 px-6 py-3 rounded-xl border-2 border-blue-200">
-              <p className="text-xs text-blue-600 font-semibold">총 매입액</p>
-              <p className="text-2xl font-black text-blue-700">{totalAmount.toLocaleString()}원</p>
+            <div className="flex gap-4 bg-gradient-to-r from-blue-50 to-cyan-50 px-6 py-3 rounded-xl border-2 border-blue-200">
+              <span className="flex items-center text-xl text-blue-600 font-semibold">총 매입액</span>
+              <span className="text-xl text-blue-600">|</span>
+              <span className="text-2xl font-black text-blue-700">{totalAmount.toLocaleString()}원</span>
             </div>
             <button
               onClick={handleAddPurchase}
@@ -177,7 +232,7 @@ export default function PurchasePage() {
         <SearchFilter onSearch={handleSearch} />
 
         <EditableTable
-          columns={columns}
+          columns={columns(products)}
           data={purchases}
           onBatchEdit={handleBatchEdit}
           onDelete={handleDelete}

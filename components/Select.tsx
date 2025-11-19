@@ -113,14 +113,14 @@ export function Select({ value, onChange, options, className = '', isNewRow, has
                 autoFocus
               />
             </div>
-            <div className="max-h-60 overflow-y-auto flex flex-col">
+            <div className="max-h-80 overflow-y-auto flex flex-col">
               {filteredOptions.length > 0 ? (
                 filteredOptions.map((option) => (
                   <button
                     key={option.value}
                     type="button"
                     onClick={() => handleSelect(option.value)}
-                    className={`w-full px-4 py-2.5 text-left text-sm hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 transition-colors ${
+                    className={`w-full px-4 py-3 text-left text-sm hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 transition-colors whitespace-normal break-words ${
                       String(option.value) === String(value) ? 'bg-indigo-100 font-semibold text-indigo-700' : 'text-gray-700'
                     }`}
                   >

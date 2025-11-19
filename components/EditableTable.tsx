@@ -24,6 +24,7 @@ export function EditableTable<T extends Record<string, any> & { _id?: string }>(
 }: EditableTableProps<T>) {
   const [internalIsEditMode, setInternalIsEditMode] = useState(false);
   const [editedData, setEditedData] = useState<Map<string, Partial<T>>>(new Map());
+  const [directInputMode, setDirectInputMode] = useState<Map<string, Set<string>>>(new Map());
 
   // 외부에서 제어하는 경우 외부 상태 사용, 아니면 내부 상태 사용
   const isEditMode = externalIsEditMode !== undefined ? externalIsEditMode : internalIsEditMode;
@@ -43,9 +44,28 @@ export function EditableTable<T extends Record<string, any> & { _id?: string }>(
     });
   };
 
+  const toggleDirectInput = (rowId: string, fieldKey: string, enabled: boolean) => {
+    setDirectInputMode((prev) => {
+      const newMap = new Map(prev);
+      const rowFields = newMap.get(rowId) || new Set<string>();
+      if (enabled) {
+        rowFields.add(fieldKey);
+      } else {
+        rowFields.delete(fieldKey);
+      }
+      newMap.set(rowId, rowFields);
+      return newMap;
+    });
+  };
+
+  const isDirectInputEnabled = (rowId: string, fieldKey: string): boolean => {
+    return directInputMode.get(rowId)?.has(fieldKey) || false;
+  };
+
   const handleSaveChanges = async () => {
     if (editedData.size === 0) {
       setIsEditMode(false);
+      setDirectInputMode(new Map());
       return;
     }
 
@@ -59,6 +79,7 @@ export function EditableTable<T extends Record<string, any> & { _id?: string }>(
     }
 
     setEditedData(new Map());
+    setDirectInputMode(new Map());
     setIsEditMode(false);
   };
 
@@ -77,24 +98,64 @@ export function EditableTable<T extends Record<string, any> & { _id?: string }>(
     const hasChanged = editedValue !== undefined && editedValue !== originalValue;
     const isNewRow = !row._id;
 
-    if (col.editable && isEditMode) {
+    // editable이 함수인 경우 row를 전달하여 평가
+    const isEditable = typeof col.editable === 'function' ? col.editable(row) : col.editable;
+
+    if (isEditable && isEditMode) {
       if (col.inputType === 'select' && col.options) {
+        const fieldKey = String(col.key);
+        const isInDirectMode = isDirectInputEnabled(rowId, fieldKey);
+
         return (
-          <td key={String(col.key)} className="px-6 py-4 whitespace-nowrap">
-            <Select
-              value={String(currentValue)}
-              onChange={(value) => handleCellChange(rowId, col.key, value)}
-              options={col.options}
-              isNewRow={isNewRow}
-              hasChanged={hasChanged}
-            />
+          <td
+            key={String(col.key)}
+            className="px-6 py-4 whitespace-nowrap"
+            style={col.width ? { minWidth: col.width } : undefined}
+          >
+            <div className="space-y-2">
+              <Select
+                value={isInDirectMode ? '__direct__' : String(currentValue)}
+                onChange={(value) => {
+                  if (value === '__direct__') {
+                    toggleDirectInput(rowId, fieldKey, true);
+                    handleCellChange(rowId, col.key, '');
+                  } else {
+                    toggleDirectInput(rowId, fieldKey, false);
+                    handleCellChange(rowId, col.key, value);
+                  }
+                }}
+                options={col.options}
+                isNewRow={isNewRow}
+                hasChanged={hasChanged}
+              />
+              {isInDirectMode && (
+                <input
+                  type="text"
+                  value={String(currentValue || '')}
+                  onChange={(e) => handleCellChange(rowId, col.key, e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  placeholder="직접 입력..."
+                  className={`w-full px-4 py-2.5 text-sm font-medium border-2 rounded-xl focus:ring-4 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all duration-200 outline-none shadow-sm ${
+                    isNewRow
+                      ? 'border-emerald-400 bg-gradient-to-r from-emerald-50 to-green-50'
+                      : hasChanged
+                        ? 'border-amber-400 bg-gradient-to-r from-amber-50 to-yellow-50'
+                        : 'border-indigo-200 bg-gradient-to-r from-white to-indigo-50 hover:border-indigo-300'
+                  }`}
+                />
+              )}
+            </div>
           </td>
         );
       }
 
       if (col.inputType === 'date') {
         return (
-          <td key={String(col.key)} className="px-6 py-4 whitespace-nowrap">
+          <td
+            key={String(col.key)}
+            className="px-6 py-4 whitespace-nowrap"
+            style={col.width ? { minWidth: col.width } : undefined}
+          >
             <DatePicker
               value={String(currentValue)}
               onChange={(value) => handleCellChange(rowId, col.key, value)}
@@ -105,8 +166,36 @@ export function EditableTable<T extends Record<string, any> & { _id?: string }>(
         );
       }
 
+      if (col.inputType === 'textarea') {
+        return (
+          <td
+            key={String(col.key)}
+            className="px-6 py-4"
+            style={{ minWidth: col.width || '200px' }}
+          >
+            <textarea
+              value={String(currentValue || '')}
+              onChange={(e) => handleCellChange(rowId, col.key, e.target.value)}
+              onFocus={(e) => e.target.select()}
+              rows={3}
+              className={`w-full px-4 py-2.5 text-sm font-medium border-2 rounded-xl focus:ring-4 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all duration-200 outline-none shadow-sm resize-y ${
+                isNewRow
+                  ? 'border-emerald-400 bg-gradient-to-r from-emerald-50 to-green-50'
+                  : hasChanged
+                    ? 'border-amber-400 bg-gradient-to-r from-amber-50 to-yellow-50'
+                    : 'border-indigo-200 bg-gradient-to-r from-white to-indigo-50 hover:border-indigo-300'
+              }`}
+            />
+          </td>
+        );
+      }
+
       return (
-        <td key={String(col.key)} className="px-6 py-4 whitespace-nowrap">
+        <td
+          key={String(col.key)}
+          className="px-6 py-4 whitespace-nowrap"
+          style={col.width ? { minWidth: col.width } : undefined}
+        >
           <input
             type="text"
             value={String(currentValue)}
@@ -125,9 +214,17 @@ export function EditableTable<T extends Record<string, any> & { _id?: string }>(
     }
 
     return (
-      <td key={String(col.key)} className="px-6 py-4 whitespace-nowrap">
+      <td
+        key={String(col.key)}
+        className={col.inputType === 'textarea' ? "px-6 py-4" : "px-6 py-4 whitespace-nowrap"}
+        style={col.width ? { minWidth: col.width } : undefined}
+      >
         {col.render ? (
           <div dangerouslySetInnerHTML={{ __html: col.render(currentValue, row) }} />
+        ) : col.inputType === 'textarea' ? (
+          <div className="text-sm font-medium text-gray-800 whitespace-pre-wrap max-w-xs break-words">
+            {String(currentValue || '')}
+          </div>
         ) : (
           <span className="text-sm font-semibold text-gray-800">{String(currentValue)}</span>
         )}
