@@ -25,9 +25,15 @@ dist-ssr
 
 # Env
 .env*
+!.env.example
 
 # claude
 .claude
 
 # Next
 .next
+*.tsbuildinfo
+
+# temp file
+image*.png
+swchoice_price.xlsx

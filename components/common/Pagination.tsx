@@ -1,0 +1,2 @@
+import Link from "next/link";
+export function Pagination({ page, totalPages, params }: { page: number; totalPages: number; params: Record<string, string> }) { if (totalPages <= 1) return null; const url = (p: number) => `?${new URLSearchParams({ ...params, page: String(p) })}`; return <nav className="pagination"><Link aria-disabled={page === 1} href={url(Math.max(1, page - 1))}>이전</Link><span>{page} / {totalPages}</span><Link aria-disabled={page === totalPages} href={url(Math.min(totalPages, page + 1))}>다음</Link></nav>; }

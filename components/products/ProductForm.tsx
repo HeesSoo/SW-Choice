@@ -1,0 +1,19 @@
+"use client";
+import { useActionState, useState } from "react";
+import { saveProductAction } from "@/app/actions/products";
+import { SubmitButton } from "@/components/common/SubmitButton";
+import type { ProductDTO, VariantDTO } from "@/types/domain";
+
+const blankVariant = (): VariantDTO => ({ id: "", productId: "", colorName: "기본", colorCode: null, sku: null, openingStock: 0, lowStockThreshold: 5, isActive: true });
+export function ProductForm({ product }: { product?: ProductDTO }) {
+  const [state, action] = useActionState(saveProductAction, {});
+  const [variants, setVariants] = useState(product?.variants.map((variant) => ({ ...variant, colorCode: null, sku: null })) ?? [blankVariant()]);
+  const update = (index: number, patch: Partial<VariantDTO>) => setVariants((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  const initial = product ?? { name: "", specification: "", brand: "", headOfficeCost: 0, purchaseCost: 0, defaultSalePrice: 0, isActive: true };
+  return <form action={(formData) => { const read = (key: string) => String(formData.get(key) ?? ""); formData.set("payload", JSON.stringify({ productCode: product?.productCode ?? null, name: read("name"), specification: read("specification"), brand: read("brand"), headOfficeCost: read("headOfficeCost"), purchaseCost: read("purchaseCost"), defaultSalePrice: read("defaultSalePrice"), isActive: formData.get("isActive") === "on", variants })); action(formData); }} className="stack">
+    <input type="hidden" name="id" value={product?.id ?? ""}/>{state.error && <p className="alert error">{state.error}</p>}
+    <section className="panel"><h2>제품 정보</h2><div className="form-grid product-info-grid"><label>제품명 *<input name="name" required defaultValue={initial.name}/></label><label>규격<input name="specification" defaultValue={initial.specification}/></label><label>브랜드 *<input name="brand" required defaultValue={initial.brand}/></label><label>본사 원가<input name="headOfficeCost" type="number" min="0" step="1" required defaultValue={initial.headOfficeCost}/></label><label>내 원가<input name="purchaseCost" type="number" min="0" step="1" required defaultValue={initial.purchaseCost}/></label><label>기본 판매가<input name="defaultSalePrice" type="number" min="0" step="1" required defaultValue={initial.defaultSalePrice}/></label><label className="check"><input name="isActive" type="checkbox" defaultChecked={initial.isActive}/><span>활성 제품</span></label></div></section>
+    <section className="panel"><div className="section-title"><h2>색상 옵션</h2><button type="button" className="button" onClick={() => setVariants((items) => [...items, { ...blankVariant(), colorName: "" }])}>색상 추가</button></div><div className="variant-list">{variants.map((variant, index) => <div className="variant-row" key={variant.id || index}><label>색상 *<input value={variant.colorName} required placeholder="예: 네이비, 아이보리" onChange={(event) => update(index, { colorName: event.target.value })}/></label><label>초기 재고<input type="number" min="0" step="1" value={variant.openingStock} onChange={(event) => update(index, { openingStock: Number(event.target.value) })}/></label><label>부족 기준<input type="number" min="0" step="1" value={variant.lowStockThreshold} onChange={(event) => update(index, { lowStockThreshold: Number(event.target.value) })}/></label><label className="check"><input type="checkbox" checked={variant.isActive} onChange={(event) => update(index, { isActive: event.target.checked })}/><span>활성</span></label><button type="button" className="button danger-soft" disabled={variants.length === 1} onClick={() => variant.id ? update(index, { isActive: false }) : setVariants((items) => items.filter((_, itemIndex) => itemIndex !== index))}>{variant.id ? "비활성화" : "제거"}</button></div>)}</div></section>
+    <div className="actions"><SubmitButton/><a className="button" href="/products">취소</a></div>
+  </form>;
+}

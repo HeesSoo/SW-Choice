@@ -1,0 +1,1 @@
+"use client"; export default function ErrorPage({ reset }: { error: Error; reset: () => void }) { return <div className="empty"><h2>데이터를 불러오지 못했습니다.</h2><p>MongoDB 연결과 환경 변수를 확인해 주세요.</p><button className="button" onClick={reset}>다시 시도</button></div>; }
