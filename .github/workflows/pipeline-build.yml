@@ -236,7 +236,7 @@ jobs:
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
-      contents: read
+      contents: write
       issues: write
       pull-requests: read
       actions: read
