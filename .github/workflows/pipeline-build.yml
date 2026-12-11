@@ -28,6 +28,7 @@ jobs:
       phase: ${{ steps.info.outputs.phase }}
       ui: ${{ steps.info.outputs.ui }}
       docs: ${{ steps.info.outputs.docs }}
+      designed: ${{ steps.info.outputs.designed }}
       branch: ${{ steps.info.outputs.branch }}
     steps:
     - uses: actions/checkout@v5
@@ -50,8 +51,10 @@ jobs:
         case ",$LABELS," in *,v0.1,*) PHASE=gpt;; *) PHASE=claude;; esac
         case ",$LABELS," in *,화면,*) UI=true;; *) UI=false;; esac
         case ",$LABELS," in *,문서,*) DOCS=true;; *) DOCS=false;; esac
-        { echo "n=$N"; echo "round=$R"; echo "phase=$PHASE"; echo "ui=$UI"; echo "docs=$DOCS"; echo "branch=auto/$N"; } >> "$GITHUB_OUTPUT"
-        echo "이슈 #$N · ${R}차 · 개발 담당: $PHASE · 화면: $UI · 문서: $DOCS" >> "$GITHUB_STEP_SUMMARY"
+        # Codex 디자인이 끝났다는 표시(design/handoff/<N>.md)가 기능 브랜치에 있으면 스펙·인수 테스트를 다시 쓰지 않고 개발부터 이어 간다.
+        if gh api "repos/$GITHUB_REPOSITORY/contents/design/handoff/$N.md?ref=auto/$N" --silent 2>/dev/null; then DESIGNED=true; else DESIGNED=false; fi
+        { echo "n=$N"; echo "round=$R"; echo "phase=$PHASE"; echo "ui=$UI"; echo "docs=$DOCS"; echo "designed=$DESIGNED"; echo "branch=auto/$N"; } >> "$GITHUB_OUTPUT"
+        echo "이슈 #$N · ${R}차 · 개발 담당: $PHASE · 화면: $UI · 문서: $DOCS · 디자인 완료: $DESIGNED" >> "$GITHUB_STEP_SUMMARY"
   branch:
     needs: gate
     runs-on: ubuntu-latest
@@ -76,7 +79,7 @@ jobs:
     needs:
     - gate
     - branch
-    if: ${{ needs.gate.outputs.round == '1' && needs.gate.outputs.docs != 'true' }}
+    if: ${{ needs.gate.outputs.round == '1' && needs.gate.outputs.docs != 'true' && needs.gate.outputs.designed != 'true' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -140,7 +143,7 @@ jobs:
     needs:
     - gate
     - pr
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.round == '1' }}
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.round == '1' && needs.gate.outputs.designed != 'true' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -161,7 +164,7 @@ jobs:
     needs:
     - gate
     - qa-tests
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' }}
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' && vars.DESIGN_AGENT == 'claude' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -177,12 +180,49 @@ jobs:
       issue: ${{ needs.gate.outputs.n }}
       ref: ${{ needs.gate.outputs.branch }}
       write: true
+  # 기본 디자인 담당은 희수 PC의 Codex(Figma)다. 구독 Codex는 Actions에서 돌 수 없으므로
+  # 여기서 멈추고 알린다. 디자인을 푸시한 뒤 /계속 하면 개발부터 이어 간다.
+  design-wait:
+    needs:
+    - gate
+    - qa-tests
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' && needs.gate.outputs.designed != 'true' && vars.DESIGN_AGENT != 'claude' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        N: ${{ needs.gate.outputs.n }}
+        BR: ${{ needs.gate.outputs.branch }}
+      run: |
+        set -euo pipefail
+        # 디자인대기 라벨은 PC의 자동 디자인 스크립트(.ai/codex-design.sh)가 찾는 표시다.
+        gh label create 디자인대기 --color f9d0c4 --description "PC의 Codex 디자인 대기" >/dev/null 2>&1 || true
+        gh issue edit "$N" --add-label needs-pm
+        gh issue edit "$N" --add-label 디자인대기 || echo "::warning::디자인대기 라벨을 붙이지 못했어요. setup-labels를 한 번 실행하세요."
+        cat <<'EOF' | sed -e "s|{N}|$N|g" -e "s|{BR}|$BR|g" > body.md
+        스펙과 인수 테스트가 준비됐어요. 이 기능은 화면이 있어서 **Codex 디자인**을 기다려요.
+
+        PC에서 자동 디자인(`bash .ai/codex-design.sh --watch`)이 켜져 있으면 Codex가 알아서 디자인·푸시하고 `/계속`까지 달아요. 직접 하려면:
+
+        1. PC에서 Codex(Figma 연결)에 이렇게 시키세요:
+           > 이슈 #{N} 디자인 해줘. `.ai/roles/designer.md`의 Codex 절차를 따르고 `{BR}` 브랜치에 푸시해.
+        2. Codex가 Figma 화면, `design/screens/` 시안, `design/handoff/{N}.md`를 `{BR}`에 푸시하면
+        3. 이 이슈에 `/계속`이라고 달아 주세요(휴대폰에서 달아도 돼요). 스펙·인수 테스트는 다시 쓰지 않고 개발부터 이어 가요.
+
+        Codex 없이 Claude가 시안을 만들게 하려면 Variables에 `DESIGN_AGENT=claude`를 넣고 `/계속` 하세요.
+        EOF
+        gh issue comment "$N" --body-file body.md
   dev:
     needs:
     - gate
     - qa-tests
     - design
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' }}
+    - design-wait
+    # design-wait 성공 = Codex 디자인을 기다리는 중이므로 개발하지 않는다.
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.design-wait.result != 'success' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -204,7 +244,7 @@ jobs:
     needs:
     - gate
     - dev
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' }}
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.dev.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v5
@@ -234,7 +274,7 @@ jobs:
     needs:
     - gate
     - verify
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' }}
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.verify.result == 'success' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -260,6 +300,7 @@ jobs:
     - pr
     - qa-tests
     - design
+    - design-wait
     - dev
     - verify
     - qa-verdict
@@ -292,7 +333,9 @@ jobs:
         DOCS: ${{ needs.gate.outputs.docs }}
         FAILED: ${{ contains(needs.*.result, 'failure') }}
         HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
+        CODEX_REVIEW_TOKEN: ${{ secrets.CODEX_REVIEW_TOKEN }}
         TESTED_SHA: ${{ needs.verify.outputs.sha }}
+        DESIGN_WAIT: ${{ needs.design-wait.result == 'success' }}
       run: |
         RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
         PR=$(gh pr list --head "$BR" --state open --json number -q '.[0].number')
@@ -315,6 +358,10 @@ jobs:
           [ -n "$PR" ] && gh pr comment "$PR" --body-file "$q"
           stop "희수 님의 결정이 필요한 질문이 있어 멈췄어요. PR #$PR 댓글의 질문에 이 이슈 댓글로 답한 뒤 \`/계속\`이라고 달아 주세요."
         done
+        if [ "$DESIGN_WAIT" = "true" ]; then
+          echo "Codex 디자인을 기다려요. 안내 댓글은 design-wait 단계가 남겼어요."
+          exit 0
+        fi
 
         if [ "$DOCS" = "true" ]; then
           DF="out/out-planner-docs-r1/ai-out/final.md"

@@ -22,3 +22,4 @@ jobs:
         mk harness        6e7781 ".github/.ai 같은 자동화 설정을 바꾸는 PR"
 
         mk 진행중 1d76db "실행 예약 또는 진행 중"
+        mk 디자인대기 f9d0c4 "PC의 Codex 디자인 대기"

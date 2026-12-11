@@ -93,6 +93,7 @@ SW-Choice의 package.json을 확인하지 못했으므로 이 단계는 아직 �
 Settings → Secrets and variables → Actions → Secrets:
 - `OPENAI_API_KEY`: `USE_GPT=true`일 때만 필요. 미설정이면 GPT 역할도 Claude가 맡습니다(현재 기본).
 - `CLAUDE_CODE_OAUTH_TOKEN`
+- `CODEX_REVIEW_TOKEN` (선택): merge 대기 PR에 `@codex review`를 희수 계정 이름으로 자동으로 달기 위한 토큰. GitHub → Settings → Developer settings → Fine-grained tokens에서 저장소는 SW-Choice만, 권한은 Pull requests: Read and write만 주고 만료일을 정해 만듭니다. 없으면 Actions 봇 이름으로 다는데, Codex가 봇 댓글에 반응하는지는 문서에 없습니다.
 
 Claude GitHub 앱도 해당 저장소에 설치되어 있어야 합니다.
 ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 API 비용이 발생합니다.
@@ -109,6 +110,7 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 - `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge. `true`면 기획 승인과 수동 merge 대기.
 - `MAX_FEATURES`: 미등록 또는 `0`이면 기능 수 제한 없음(기본). 숫자를 넣으면 그 개수를 넘는 기획은 잘라내지 않고 멈춥니다.
 - `MAX_ROUNDS`: 기본 3. 1차 구현을 포함한 총 회차입니다.
+- `DESIGN_AGENT`: 미등록이면 `화면` 기능은 디자인 단계에서 멈추고 Codex 디자인을 기다립니다(기본). `claude`면 Claude가 멈추지 않고 HTML 시안을 만듭니다.
 - `USE_GPT`: `true`면 원래 분담대로 GPT를 씁니다. 이 경로는 OpenAI API 키(구독과 별도 과금)를 쓰며 ChatGPT 구독으로 전환되지 않습니다. 미등록이면 모든 역할을 Claude가 맡습니다.
 - 모델 변수는 1절 참고. 미등록이면 파일에 적힌 확정 모델 사용.
 
@@ -120,9 +122,36 @@ Actions 파이프라인 안에서는 GPT를 구독으로 실행할 수 없습니
 1. ChatGPT의 Codex에서 GitHub를 연결하고 이 저장소를 추가합니다.
 2. https://chatgpt.com/settings/code-review 에서 이 저장소의 코드 리뷰를 켜고 자동 리뷰를 All PRs로 설정합니다.
 3. `HUMAN_APPROVAL=true`로 두어야 merge 전에 Codex 리뷰를 볼 수 있습니다. false면 파이프라인이 리뷰를 기다리지 않고 merge합니다.
-4. 리뷰가 자동으로 달리지 않으면 PR에 `@codex review` 댓글을 답니다. 리뷰 기준은 `AGENTS.md`의 Code Review Rules입니다.
+4. 파이프라인이 QA·검사를 통과한 PR을 merge 대기로 둘 때 `@codex review` 댓글을 자동으로 답니다(`CODEX_REVIEW_TOKEN` 참고). 리뷰가 안 달리면 직접 답니다. 자동 리뷰(All PRs)도 켜 두면 리뷰가 두 번 달릴 수 있으니, 그러면 한쪽을 끕니다. 리뷰 기준은 `AGENTS.md`의 Code Review Rules입니다.
 
 확인 필요: 봇이 초안(draft)으로 만든 PR에도 자동 리뷰가 붙는지는 문서에 없어 첫 PR에서 확인합니다.
+
+### Codex 디자인 (Figma) — PC에서
+
+`화면` 라벨 기능은 스펙과 인수 테스트를 만든 뒤 멈추고 이슈에 안내 댓글을 답니다. 구독 Codex는 Actions에서 돌 수 없어서 이 단계만 PC에서 합니다.
+
+처음 한 번:
+1. PC에 Codex 앱이나 CLI를 설치하고 ChatGPT 계정으로 로그인합니다.
+2. Figma 원격 MCP 서버를 연결합니다. 데스크톱(로컬) MCP 서버로는 Figma에 쓸 수 없으니 원격 서버여야 합니다.
+   - Codex CLI: `codex mcp add figma --url https://mcp.figma.com/mcp` → 안내대로 Figma 로그인·접근 허용. CLI 방식은 Figma 스킬이 설치되지 않으므로, Figma가 권하는 `figma-use` 스킬을 따로 설치하면 쓰기가 더 안정적입니다.
+   - ChatGPT 데스크톱 앱: 왼쪽 위 **Plugins** → Figma → **Install Figma** → **Allow access**.
+   - 확인: Codex에게 "Figma `whoami` 실행해 줘"라고 해서 계정과 좌석(seat)이 나오면 연결된 것입니다.
+3. Figma에 디자인 파일을 하나 만들고 링크를 `docs/design.md`의 "Figma 파일"에 적어 main에 반영합니다.
+4. Figma에 쓰기(write to canvas)는 **Professional 이상 요금제의 Full seat**와 그 파일의 편집 권한이 필요합니다. 무료(Starter)는 Figma 문서의 쓰기 지원 대상에 없습니다. Professional Full seat 기준 Figma에서 읽어 오는 호출은 하루 200회·분당 10회까지입니다.
+
+**자동으로 (권장)** — PC가 켜져 있는 동안 Codex가 알아서 디자인하고 푸시합니다.
+1. 처음 한 번: GitHub CLI 설치(`winget install GitHub.cli`) 후 `gh auth login`(저장소 주인 계정), Codex CLI 설치 후 `codex login`(ChatGPT 계정), 위의 Figma 연결.
+2. Actions → setup-labels를 한 번 실행해 `디자인대기` 라벨을 만듭니다.
+3. 첫 시험은 직접 봅니다: 디자인 대기 이슈가 생기면 Git Bash에서 `bash .ai/codex-design.sh --issue N`. Codex가 Figma에 그리고 `design/handoff/N.md`까지 만들면 스크립트가 커밋·푸시하고 이슈에 `/계속`을 답니다.
+4. 이후: PC를 켤 때 `bash .ai/codex-design.sh --watch`를 켜 두면 10분마다 `디자인대기` 이슈를 찾아 처리합니다. 디자인을 직접 보고 넘기고 싶으면 `CODEX_DESIGN_AUTO_CONTINUE=false`로 실행합니다(푸시만 하고 `/계속`은 희수가).
+
+스크립트가 하는 일: 내 작업 폴더는 건드리지 않고 옆 폴더(`SW-Choice-design`)에서 작업, `docs/design.md`와 `design/`만 커밋(나머지 변경은 버리고 댓글에 적음), 그사이 브랜치가 바뀌었으면 푸시하지 않음, 실패하면 이슈에 이유를 남기고 라벨을 떼서 반복 실패하지 않음(라벨을 다시 붙이면 재시도). 기록은 `.git/codex-design/`에 남습니다.
+
+주의: Codex가 사람 없이 실행될 때(`codex exec`) Figma 도구 호출을 승인 대기로 막는지는 OpenAI 문서에 나와 있지 않습니다. 첫 시험에서 "승인이 필요하다"며 멈추면 `~/.codex/config.toml`의 Figma 서버 설정에서 도구 승인 방식을 자동으로 바꿔야 합니다.
+
+**직접 (수동)**
+1. 이슈에 "Codex 디자인을 기다려요" 댓글이 달리면 PC의 Codex에게 "이슈 #N 디자인 해줘. `.ai/roles/designer.md`의 Codex 절차를 따르고 `auto/N` 브랜치에 푸시해."라고 시킵니다.
+2. Codex가 Figma 화면, `design/screens/` 시안, `design/handoff/N.md`를 푸시하면 이슈에 `/계속`을 답니다(휴대폰 가능). 스펙·인수 테스트는 다시 만들지 않고 개발부터 이어 갑니다.
 
 ### 휴대폰으로 운영하기 (PC 꺼져 있어도 됨)
 
@@ -132,7 +161,8 @@ Claude 실행은 GitHub 서버, Codex 리뷰는 OpenAI 서버에서 돌기 때�
 |---|---|
 | 새 기능 요청 | 이슈 작성 → `auto` 라벨(서비스 단위면 `서비스`도) |
 | 기획 확인 | 이슈 댓글 `/승인` 또는 `/다시 (고칠 점)` |
-| 결과 리뷰 | PR의 Codex 리뷰 읽기. 안 달렸으면 PR에 `@codex review` |
+| 화면 디자인 | 이 단계만 PC의 Codex로(위 절). 푸시 후 휴대폰에서 `/계속` |
+| 결과 리뷰 | PR의 Codex 리뷰 읽기(요청 댓글은 자동). 안 달렸으면 PR에 `@codex review` |
 | 리뷰 반영 | **기능 이슈**에 `/계속` → Claude가 PR의 희수·Codex 코드 리뷰를 읽고 다시 개발·QA |
 | 끝내기 | 검사(✓)와 리뷰가 괜찮으면 PR에서 merge → 다음 기능 자동 시작 |
 | 멈추기 | 기능 이슈에 `/멈춤` |

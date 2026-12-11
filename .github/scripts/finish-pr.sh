@@ -3,7 +3,7 @@
 # QA를 통과한 PR을 마무리한다.
 #  - 승인 스위치(HUMAN_APPROVAL=true)가 켜져 있거나 멈춤 요청이 있으면: PR을 검토 가능 상태로 두고 희수에게 알린다.
 #  - 아니면: 검사(ci.yml의 test)를 돌려 통과하면 merge하고 다음 기능을 시작한다.
-# 필요한 환경 변수: GH_TOKEN, GH_REPO, HUMAN_APPROVAL
+# 필요한 환경 변수: GH_TOKEN, GH_REPO, HUMAN_APPROVAL (선택: CODEX_REVIEW_TOKEN)
 set -euo pipefail
 N="$1"; PR="$2"; BR="$3"; NEXT_SCRIPT="$4"
 R="$GH_REPO"
@@ -12,6 +12,17 @@ stop() {
   gh issue edit "$N" --add-label needs-pm
   gh issue comment "$N" --body "$1"$'\n\n'"실행 기록: $RUN_URL"$'\n'"고친 뒤 이 이슈에 \`/계속\`이라고 달면 이어서 해요."
   exit 0
+}
+# merge 대기 PR에 Codex 코드 리뷰를 요청한다. Codex가 봇 댓글에 반응하는지는 문서에 없어서,
+# CODEX_REVIEW_TOKEN(희수 계정의 토큰)이 있으면 희수 이름으로 단다. 실패해도 진행은 막지 않는다.
+request_codex_review() {
+  local token="${CODEX_REVIEW_TOKEN:-$GH_TOKEN}" who="희수 계정"
+  [ -n "${CODEX_REVIEW_TOKEN:-}" ] || who="Actions 봇"
+  if GH_TOKEN="$token" gh pr comment "$PR" --body "@codex review" >/dev/null; then
+    echo "Codex 리뷰 요청 댓글을 달았어요 ($who)"
+  else
+    echo "::warning::Codex 리뷰 요청 댓글을 달지 못했어요 ($who)"
+  fi
 }
 
 gh pr ready "$PR" >/dev/null 2>&1 || true
@@ -35,7 +46,8 @@ fi
 PAUSED=$(gh issue list --label needs-pm --state open --json number -q 'length')
 if [ "${HUMAN_APPROVAL:-false}" = "true" ] || [ "$PAUSED" != 0 ]; then
   gh pr edit "$PR" --add-label ready-to-merge
-  gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 에서 Codex(GPT) 리뷰를 확인하고 merge해 주시면 다음 기능으로 넘어가요. Codex 리뷰가 없으면 PR에 \`@codex review\`라고 댓글을 달아 주세요. 리뷰 내용을 반영하려면 merge하지 말고 이 이슈에 \`/계속\`이라고 달아 주세요."
+  request_codex_review
+  gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 에 Codex(GPT) 리뷰를 요청했으니 리뷰를 확인하고 merge해 주시면 다음 기능으로 넘어가요. 리뷰가 달리지 않으면 PR에 \`@codex review\`라고 직접 달아 주세요. 리뷰 내용을 반영하려면 merge하지 말고 이 이슈에 \`/계속\`이라고 달아 주세요."
   exit 0
 fi
 

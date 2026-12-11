@@ -55,6 +55,7 @@ jobs:
               exit 0
             fi
             gh issue edit "$N" --remove-label needs-pm --remove-label 진행중
+            gh issue edit "$N" --remove-label 디자인대기 >/dev/null 2>&1 || true
             LABELS=$(gh issue view "$N" --json labels -q '[.labels[].name] | join(",")')
             STATE=$(gh issue view "$N" --json state -q .state)
             if [ "$STATE" = CLOSED ]; then

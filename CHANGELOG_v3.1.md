@@ -27,3 +27,6 @@
 - 수정: 봇·타인 댓글로 아무것도 안 하고 끝난(skipped) 실행과 PR 댓글로 깨어난 실행을 대기열이 실패로 처리하던 문제. needs-pm 오표시·진행중 예약 삭제를 막음(회귀 테스트 3개).
 - 수정: pipeline-build의 verify가 기능 브랜치를 얕게(1커밋) 받아 main의 검사 스크립트를 꺼내지 못하던 문제(exit 128). fetch-depth: 0 추가.
 - 휴대폰 운영: `/계속` 재실행 시 Claude가 PR의 코드 리뷰(리뷰 본문·줄별 지적)도 읽도록 추가. 공개 저장소이므로 저장소 주인과 Codex 봇의 리뷰만 포함하고, 읽기 실패 시에도 실행은 계속. START_HERE_KO.md에 휴대폰 운영표 추가.
+- Codex 리뷰 요청 자동화: QA·검사를 통과해 merge 대기가 된 PR(기획·기능)에 `@codex review` 댓글을 자동으로 단다. `CODEX_REVIEW_TOKEN`(희수 계정 fine-grained 토큰, 선택)이 있으면 희수 이름으로, 없으면 Actions 봇으로. 실패해도 진행은 막지 않음.
+- 디자인 담당을 Codex(희수 PC, Figma)로 변경: `화면` 기능은 스펙·인수 테스트 뒤 `design-wait` 단계에서 멈추고 안내 댓글을 단다. Codex가 `design/handoff/<번호>.md`를 기능 브랜치에 푸시한 뒤 `/계속`하면 스펙·인수 테스트를 건너뛰고 개발부터 진행. `DESIGN_AGENT=claude`면 기존처럼 Claude가 HTML 시안을 자동 작성. verify·qa-verdict는 앞 단계가 성공했을 때만 실행.
+- PC 자동 디자인: `.ai/codex-design.sh` 추가. `디자인대기` 라벨 이슈를 찾아 `codex exec`(구독 로그인)로 Figma 디자인·시안·인계 md를 만들게 하고, 허용 경로만 커밋·푸시한 뒤 `/계속`을 단다(`--watch`로 반복). design-wait가 `디자인대기` 라벨을 붙이고, `/계속` 시 라벨을 뗀다. setup-labels에 라벨 추가.

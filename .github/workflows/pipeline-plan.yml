@@ -249,6 +249,7 @@ jobs:
         N: ${{ needs.gate.outputs.n }}
         MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}
         HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
+        CODEX_REVIEW_TOKEN: ${{ secrets.CODEX_REVIEW_TOKEN }}
       run: |
         set -euo pipefail
         BR="auto/$N"
