@@ -1,0 +1,45 @@
+name: pipeline-preflight
+'on':
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: main
+        persist-credentials: false
+    - name: 모델 설정과 인증 등록 확인
+      env:
+        OPENAI_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY }}
+        CLAUDE_TOKEN_PRESENT: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        GPT_MODEL: ${{ vars.GPT_MODEL }}
+        GPT_EFFORT: ${{ vars.GPT_EFFORT }}
+        CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+        CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT }}
+      run: |
+        set -euo pipefail
+        [ -n "$OPENAI_KEY_PRESENT" ] || { echo "OPENAI_API_KEY를 Secrets에 등록하세요"; exit 1; }
+        [ -n "$CLAUDE_TOKEN_PRESENT" ] || { echo "CLAUDE_CODE_OAUTH_TOKEN을 Secrets에 등록하세요"; exit 1; }
+        python .github/scripts/orchestrator.py model .ai/models.json gpt developer
+        python .github/scripts/orchestrator.py model .ai/models.json claude plan-reviewer
+        python - <<'PYCODE'
+        import json,pathlib
+        config=json.loads(pathlib.Path('.ai/checks.json').read_text())
+        print('설치 명령:',config['install'])
+        print('검사 명령:',config['checks'])
+        p=pathlib.Path(config['working_directory'])/'package.json'
+        if p.exists():
+            package=json.loads(p.read_text()); scripts=package.get('scripts',{})
+            for item in config['checks']:
+                cmd=item['command']
+                if cmd[:2]==['npm','run'] and cmd[2] not in scripts: raise SystemExit('누락된 npm 스크립트: '+cmd[2])
+                if cmd[:2]==['npm','test'] and 'test' not in scripts: raise SystemExit('test 스크립트를 먼저 구성하세요')
+            if config['install']==['npm','ci'] and not (p.parent/'package-lock.json').exists():
+                raise SystemExit('npm ci에는 package-lock.json이 필요합니다. 실제 패키지 매니저에 맞춰 checks.json을 수정하세요')
+        print('설정 형식 확인 완료. 인증 유효성·모델 접근권·실제 프로젝트 빌드는 여기서 검증하지 않습니다.')
+        PYCODE
+    - name: 중재자 회귀 검사
+      run: python -m unittest discover -s .github/tests -v

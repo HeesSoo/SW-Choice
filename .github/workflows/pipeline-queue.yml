@@ -1,0 +1,33 @@
+name: pipeline-queue
+'on':
+  workflow_dispatch: {}
+  workflow_run:
+    workflows:
+    - pipeline-build
+    - pipeline-plan
+    - pipeline-control
+    types:
+    - completed
+permissions:
+  contents: read
+concurrency:
+  group: ai-queue
+  cancel-in-progress: false
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: main
+        persist-credentials: false
+    - name: 완료 기록 및 대기열 중재
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: python .github/scripts/queue.py

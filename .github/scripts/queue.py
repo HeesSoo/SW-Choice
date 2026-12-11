@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Single serialized scheduler. GitHub labels are durable reservations, not model memory."""
+import json,os,re,subprocess,sys
+R=os.environ['GH_REPO']
+def gh(*args): return subprocess.check_output(['gh',*args],text=True).strip()
+def api(path): return json.loads(gh('api',path))
+def issues():
+    pages=json.loads(gh('api','--paginate','--slurp',f'repos/{R}/issues?state=all&per_page=100'))
+    return [x for page in pages for x in page if 'pull_request' not in x]
+def labels(x): return {l['name'] for l in x.get('labels',[])}
+def comment(n,body): gh('issue','comment',str(n),'--body',body)
+def edit(n,*args): gh('issue','edit',str(n),*args)
+def main():
+    with open(os.environ['GITHUB_EVENT_PATH'], encoding="utf-8") as stream:
+        event=json.load(stream)
+    finished=event.get('workflow_run')
+    if finished:
+        match=re.match(r'(?:build|plan) #(\d+)',finished.get('display_title',''))
+        if match:
+            n=match.group(1)
+            # Read state at the moment of cleanup; reservation spans queued and running jobs.
+            issue=api(f'repos/{R}/issues/{n}')
+            if '진행중' in labels(issue): edit(n,'--remove-label','진행중')
+            if finished['conclusion']!='success':
+                edit(n,'--add-label','needs-pm')
+                command='/승인' if '서비스' in labels(issue) else '/계속'
+                comment(n,f"자동 실행이 {finished['conclusion']} 상태로 종료됐습니다. 로그: {finished['html_url']}\n원인을 해결한 뒤 {command} 하세요. 정상 완료로 처리하지 않았습니다.")
+    all_issues=issues(); opened=[x for x in all_issues if x['state']=='open']
+    if any(labels(x)&{'needs-pm','needs-approval','진행중'} for x in opened): return
+    # Workflow names belong to this kit. Failed/queued/resumed work must settle before selection.
+    for workflow in ('pipeline-build.yml','pipeline-plan.yml'):
+        runs=json.loads(gh('run','list','--workflow',workflow,'--limit','100','--json','status'))
+        if any(x['status']!='completed' for x in runs): return
+    prs=json.loads(gh('pr','list','--state','open','--limit','100','--json','headRefName'))
+    if any(x['headRefName'].startswith('auto/') for x in prs): return
+    waiting=sorted((x for x in opened if {'auto','대기'}<=labels(x) and '서비스' not in labels(x)),key=lambda x:x['number'])
+    if waiting:
+        n=waiting[0]['number']
+        edit(n,'--add-label','진행중')
+        try:
+            gh('workflow','run','pipeline-build.yml','--ref','main','-f',f'issue={n}','-f','round=1')
+        except subprocess.CalledProcessError:
+            edit(n,'--add-label','needs-pm')
+            comment(n,'실행 요청 실패 또는 응답 불명확. Actions 실행 여부를 확인한 뒤 /계속 하세요.')
+            raise
+        edit(n,'--remove-label','대기')
+        return
+    for service in (x for x in opened if {'auto','서비스'}<=labels(x)):
+        marker=f'<!-- ai-service:{service["number"]}:'
+        children=[x for x in all_issues if marker in (x.get('body') or '')]
+        if not children: continue  # Never close an unplanned service merely because the queue is empty.
+        if all(x['state']=='closed' and x.get('state_reason')=='completed' for x in children):
+            comment(service['number'],'연결된 모든 기능 이슈가 완료됐습니다.')
+            gh('issue','close',str(service['number']),'--reason','completed')
+    # Preserve original v0.1 tag convention, but only after every v0.1 child completed.
+    v01=[x for x in all_issues if {'auto','v0.1'}<=labels(x)]
+    if v01 and all(x['state']=='closed' and x.get('state_reason')=='completed' for x in v01):
+        tags=json.loads(gh('api','--paginate','--slurp',f'repos/{R}/tags?per_page=100'))
+        if not any(t['name']=='v0.1.0' for page in tags for t in page):
+            sha=api(f'repos/{R}/commits/main')['sha']
+            gh('api','-X','POST',f'repos/{R}/git/refs','-f','ref=refs/tags/v0.1.0','-f',f'sha={sha}')
+if __name__=='__main__': main()

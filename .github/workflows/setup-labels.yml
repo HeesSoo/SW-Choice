@@ -1,0 +1,24 @@
+name: setup-labels
+'on': workflow_dispatch
+permissions:
+  issues: write
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        mk() { gh label create "$1" -R "$GITHUB_REPOSITORY" --color "$2" --description "$3" --force; }
+        mk auto           1f6feb "자동 파이프라인으로 진행"
+        mk 서비스         0e8a16 "서비스 전체 기획 이슈"
+        mk 대기           c5def5 "차례를 기다리는 기능"
+        mk v0.1           fbca04 "v0.1 범위 (개발: GPT)"
+        mk 화면           a371f7 "디자인 단계 포함"
+        mk 문서           8b949e "기획 문서만 바꿈"
+        mk needs-approval d29922 "희수 님의 /승인 대기 (승인 스위치 켰을 때)"
+        mk needs-pm       cf222e "희수 님의 결정이 필요해 멈춤"
+        mk ready-to-merge 2da44e "QA·검사 통과, 희수 님 merge 대기"
+        mk harness        6e7781 ".github/.ai 같은 자동화 설정을 바꾸는 PR"
+
+        mk 진행중 1d76db "실행 예약 또는 진행 중"

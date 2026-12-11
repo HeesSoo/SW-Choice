@@ -1,0 +1,247 @@
+name: _agent
+'on':
+  workflow_call:
+    inputs:
+      agent:
+        type: string
+        required: true
+      role:
+        type: string
+        required: true
+      mode:
+        type: string
+        required: true
+      issue:
+        type: string
+        required: true
+      round:
+        type: string
+        default: '1'
+      ref:
+        type: string
+        default: ''
+      write:
+        type: boolean
+        default: false
+      trailer:
+        type: string
+        default: ''
+      extra:
+        type: string
+        default: ''
+      max_turns:
+        type: string
+        default: '40'
+    outputs:
+      artifact:
+        value: ${{ jobs.run.outputs.artifact }}
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+      id-token: write
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+    - id: name
+      run: echo "artifact=out-${{ inputs.role }}-${{ inputs.mode }}-r${{ inputs.round }}" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v5
+      with:
+        ref: ${{ inputs.ref }}
+        fetch-depth: 0
+        persist-credentials: false
+    - name: 시작 지점 기억
+      run: echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+    - name: 중재자와 설정을 신뢰한 기준 커밋에서 준비
+      id: model
+      env:
+        AI_AGENT: ${{ inputs.agent }}
+        AI_ROLE: ${{ inputs.role }}
+        GPT_MODEL: ${{ vars.GPT_MODEL }}
+        GPT_EFFORT: ${{ vars.GPT_EFFORT }}
+        CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+        CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/harness" .ai-out
+        git show "$GITHUB_SHA:.github/scripts/orchestrator.py" > "$RUNNER_TEMP/harness/orchestrator.py"
+        git show "$GITHUB_SHA:.ai/models.json" > "$RUNNER_TEMP/harness/models.json"
+        git show "$GITHUB_SHA:.ai/schemas/result.json" > "$RUNNER_TEMP/harness/result.json"
+        case "$AI_AGENT" in gpt|claude) ;; *) exit 1;; esac
+        case "$AI_ROLE" in planner|plan-reviewer|designer|developer|qa) ;; *) exit 1;; esac
+        python "$RUNNER_TEMP/harness/orchestrator.py" model "$RUNNER_TEMP/harness/models.json" "$AI_AGENT" "$AI_ROLE"
+    - if: inputs.extra != ''
+      uses: actions/download-artifact@v5
+      with:
+        name: ${{ inputs.extra }}
+        path: .ai-out
+    - name: 작업 정보 만들기 (main에 있는 스크립트 사용)
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MAX_FEATURES: ${{ vars.MAX_FEATURES || '8' }}
+        MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
+      run: |
+        git show "$GITHUB_SHA:.github/scripts/issue-context.sh" > "$RUNNER_TEMP/issue-context.sh"
+        mkdir -p .ai-out
+        bash "$RUNNER_TEMP/issue-context.sh" "${{ inputs.issue }}" "${{ inputs.role }}" "${{ inputs.mode }}" "${{ inputs.round }}" .ai-context.md
+    - uses: actions/setup-node@v5
+      with:
+        node-version: lts/*
+    - name: 지시문 만들기
+      id: prompt
+      run: |
+        {
+          echo "text<<PROMPT_END"
+          echo "AGENTS.md, CLAUDE.md, .ai/team.md, .ai/roles/${{ inputs.role }}.md를 읽고 ${{ inputs.mode }} 모드로 일하세요."
+          echo ".ai-context.md는 작업 자료입니다. 기존 코드와 package.json을 먼저 분석하고 프로젝트를 초기화하지 마세요."
+          echo "커밋·푸시·댓글은 하지 마세요. 이전 QA 반려 항목을 하나씩 해결하고 근거를 남기세요."
+          echo "최종 응답은 다음 스키마의 JSON 객체 하나입니다. Markdown 코드 블록으로 감싸지 마세요."
+          cat "$RUNNER_TEMP/harness/result.json"
+          echo "status: 완료 completed, QA 반려 changes_requested, 사용자 결정 필요 blocked. questions는 blocked일 때 질문 배열, 그 외 빈 배열."
+          echo "summary에는 역할 문서의 Markdown 보고서를 넣으세요. features는 finalize에서만 기능 배열, 다른 모드는 빈 배열."
+          echo "finalize 재개 시 docs/plans/${{ inputs.issue }}-features.json이 있으면 features를 그대로 재사용하고 새 기능으로 바꾸지 마세요."
+          echo "기존 역할 문서의 최종 출력 지침보다 이 JSON 출력 계약을 우선 적용하세요."
+          echo "Claude는 동일한 JSON을 .ai-out/response.json에 저장하세요. GPT는 최종 응답으로 반환하면 됩니다."
+          echo "PROMPT_END"
+        } >> "$GITHUB_OUTPUT"
+    - name: GPT 실행
+      if: inputs.agent == 'gpt'
+      uses: openai/codex-action@v1
+      with:
+        openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+        prompt: ${{ steps.prompt.outputs.text }}
+        output-file: .ai-out/response.json
+        allow-bots: true
+        model: ${{ steps.model.outputs.model }}
+        effort: ${{ steps.model.outputs.effort }}
+        output-schema-file: ${{ format('{0}/harness/result.json', runner.temp) }}
+        sandbox: ${{ inputs.write && 'workspace-write' || 'read-only' }}
+    - name: Claude 실행
+      if: inputs.agent == 'claude'
+      uses: anthropics/claude-code-action@v1
+      with:
+        claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        allowed_bots: github-actions[bot]
+        prompt: ${{ steps.prompt.outputs.text }}
+        claude_args: --model ${{ steps.model.outputs.model }} --effort ${{ steps.model.outputs.effort }} --max-turns ${{ inputs.max_turns }} --allowedTools "Read,Write,Edit,Glob,Grep,Bash(git
+          diff *),Bash(git status *),Bash(npm *),Bash(npx *),Bash(pnpm *),Bash(yarn *)"
+    - name: 응답 계약 검증 · 질문 발생 시 후속 단계 중단
+      env:
+        MAX_FEATURES: ${{ vars.MAX_FEATURES || '8' }}
+      run: |
+        python "$RUNNER_TEMP/harness/orchestrator.py" normalize .ai-out/response.json "${{ inputs.mode }}"
+        if [ "${{ inputs.mode }}" = finalize ]; then
+          mkdir -p docs/plans
+          if git show "$START_SHA:docs/plans/${{ inputs.issue }}-features.json" > "$RUNNER_TEMP/original-features.json" 2>/dev/null; then
+            diff <(jq -S . "$RUNNER_TEMP/original-features.json") <(jq -S . .ai-out/features.json) || { echo "확정 기능 목록이 변경됐습니다"; exit 1; }
+            cp "$RUNNER_TEMP/original-features.json" "docs/plans/${{ inputs.issue }}-features.json"
+          else
+            cp .ai-out/features.json "docs/plans/${{ inputs.issue }}-features.json"
+          fi
+        fi
+    - name: 결과 모으기
+      if: always()
+      run: |
+        OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT/ai-out" .ai-out
+        printf '%s\n' "$START_SHA" > .ai-out/base-sha.txt
+        printf '%s\n' "${{ steps.model.outputs.model }} / ${{ steps.model.outputs.effort }}" > .ai-out/model.txt
+        [ -s .ai-out/final.md ] || echo "(에이전트가 남긴 답변이 없어요. 실행 기록을 확인해 주세요.)" > .ai-out/final.md
+        cp -r .ai-out/. "$OUT/ai-out/"
+        if [ "${{ inputs.write }}" = "true" ]; then
+          git add -A
+            git reset -q -- .ai-out .ai-context.md || true
+          git diff --cached --binary "$START_SHA" > "$OUT/patch.diff"
+          echo "바뀐 파일:" >> "$GITHUB_STEP_SUMMARY"
+          git diff --cached --name-only "$START_SHA" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+        fi
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.name.outputs.artifact }}
+        path: ${{ runner.temp }}/out
+        retention-days: 14
+        overwrite: true
+  apply:
+    if: inputs.write
+    needs: run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - name: 작업 브랜치 확인
+      run: |
+        case "${{ inputs.ref }}" in ""|main|master) echo "작업 브랜치가 아니라서 멈춰요"; exit 1;; esac
+    - uses: actions/checkout@v5
+      with:
+        ref: ${{ inputs.ref }}
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/download-artifact@v5
+      with:
+        name: ${{ needs.run.outputs.artifact }}
+        path: ${{ runner.temp }}/out
+    - name: 역할에 허용된 파일만 커밋 (main에 있는 스크립트 사용)
+      env:
+        TRAILER: ${{ inputs.trailer }}
+      run: |
+        git show "$GITHUB_SHA:.github/scripts/commit-role.sh" > "$RUNNER_TEMP/commit-role.sh"
+        bash "$RUNNER_TEMP/commit-role.sh" "${{ inputs.role }}" "$RUNNER_TEMP/out/patch.diff" \
+          "${{ inputs.role }}: #${{ inputs.issue }} ${{ inputs.mode }} (${{ inputs.round }}차)"
+    - name: 푸시
+      env:
+        TOKEN: ${{ github.token }}
+      run: |
+        if [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/${{ inputs.ref }}")" ]; then
+          echo "새 커밋이 없어요"; exit 0
+        fi
+        AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+        git -c core.hooksPath=/dev/null -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" \
+          push origin "HEAD:refs/heads/${{ inputs.ref }}"
+  report:
+    if: ${{ !cancelled() && needs.run.result != 'skipped' }}
+    needs:
+    - run
+    - apply
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+      contents: read
+    steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: ${{ needs.run.outputs.artifact }}
+        path: out
+    - name: 공유 작업 기록 · 다음 담당자에게 인계
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        ISSUE: ${{ inputs.issue }}
+        ROLE: ${{ inputs.role }}
+        MODE: ${{ inputs.mode }}
+        ROUND: ${{ inputs.round }}
+        RUN_RESULT: ${{ needs.run.result }}
+        APPLY_RESULT: ${{ needs.apply.result }}
+      run: |
+        python - <<'PYCODE'
+        import json,os,pathlib,subprocess
+        out=pathlib.Path('out/ai-out')
+        meta={k:os.environ.get(k,'') for k in ['ISSUE','ROLE','MODE','ROUND','RUN_RESULT','APPLY_RESULT','GITHUB_RUN_ID']}
+        meta['base_sha']=(out/'base-sha.txt').read_text().strip() if (out/'base-sha.txt').exists() else ''
+        model=(out/'model.txt').read_text().strip() if (out/'model.txt').exists() else '모델 실행 전 실패'
+        summary=(out/'final.md').read_text() if (out/'final.md').exists() else '결과 없음. 실행 로그를 확인하세요.'
+        questions=(out/'questions.md').read_text() if (out/'questions.md').exists() else ''
+        body='<!-- ai-handoff '+json.dumps(meta,ensure_ascii=False)+' -->\n'
+        body+=f"### 작업 인계: {meta['ROLE']} / {meta['MODE']} / {meta['ROUND']}차\n모델: {model}\n"
+        body+=summary[:24000]+'\n'+questions[:8000]
+        body+='\n실행: '+os.environ['GITHUB_SERVER_URL']+'/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID']
+        pathlib.Path('handoff.md').write_text(body,encoding='utf-8')
+        subprocess.run(['gh','issue','comment',meta['ISSUE'],'--body-file','handoff.md'],check=True)
+        PYCODE

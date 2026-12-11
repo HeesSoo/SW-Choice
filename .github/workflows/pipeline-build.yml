@@ -1,0 +1,344 @@
+name: pipeline-build
+'on':
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 이슈 번호
+        required: true
+      round:
+        description: 차례 (1~3)
+        required: true
+        default: '1'
+permissions:
+  contents: read
+concurrency:
+  group: ai-pipeline
+  cancel-in-progress: false
+env:
+  MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      n: ${{ steps.info.outputs.n }}
+      round: ${{ steps.info.outputs.round }}
+      phase: ${{ steps.info.outputs.phase }}
+      ui: ${{ steps.info.outputs.ui }}
+      docs: ${{ steps.info.outputs.docs }}
+      branch: ${{ steps.info.outputs.branch }}
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - id: info
+      env:
+        GH_TOKEN: ${{ github.token }}
+        N_IN: ${{ inputs.issue }}
+        R_IN: ${{ inputs.round }}
+      run: |
+        N="$N_IN"; R="$R_IN"
+                  [[ "$N" =~ ^[1-9][0-9]*$ && "$R" =~ ^[1-9][0-9]*$ && "$MAX_ROUNDS" =~ ^[1-9][0-9]*$ ]] || exit 1
+                  [ "$R" -le "$MAX_ROUNDS" ] || exit 1
+                  [ "$GITHUB_REF_NAME" = main ] || { echo "main에서 실행하세요"; exit 1; }
+                  [ "$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq .state)" = open ] || exit 1
+        if [ -z "$N" ] || [ -z "$R" ]; then echo "이슈 번호나 차례가 숫자가 아니에요"; exit 1; fi
+        LABELS=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq '[.labels[].name] | join(",")')
+        case ",$LABELS," in *,auto,*) ;; *) echo "auto 라벨이 없는 이슈예요"; exit 1;; esac
+        case ",$LABELS," in *,v0.1,*) PHASE=gpt;; *) PHASE=claude;; esac
+        case ",$LABELS," in *,화면,*) UI=true;; *) UI=false;; esac
+        case ",$LABELS," in *,문서,*) DOCS=true;; *) DOCS=false;; esac
+        { echo "n=$N"; echo "round=$R"; echo "phase=$PHASE"; echo "ui=$UI"; echo "docs=$DOCS"; echo "branch=auto/$N"; } >> "$GITHUB_OUTPUT"
+        echo "이슈 #$N · ${R}차 · 개발 담당: $PHASE · 화면: $UI · 문서: $DOCS" >> "$GITHUB_STEP_SUMMARY"
+  branch:
+    needs: gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - env:
+        TOKEN: ${{ github.token }}
+        BR: ${{ needs.gate.outputs.branch }}
+      run: |
+        if [ "${{ needs.gate.outputs.round }}" != "1" ]; then exit 0; fi
+        if git ls-remote --exit-code --heads origin "$BR" >/dev/null; then
+          echo "$BR 브랜치가 이미 있어 이어서 써요"; exit 0
+        fi
+        AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+        git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/$BR"
+  spec:
+    needs:
+    - gate
+    - branch
+    if: ${{ needs.gate.outputs.round == '1' && needs.gate.outputs.docs != 'true' }}
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: claude
+      role: plan-reviewer
+      mode: spec
+      issue: ${{ needs.gate.outputs.n }}
+      ref: ${{ needs.gate.outputs.branch }}
+      write: true
+      max_turns: '20'
+  docs-write:
+    needs:
+    - gate
+    - branch
+    if: ${{ needs.gate.outputs.round == '1' && needs.gate.outputs.docs == 'true' }}
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: gpt
+      role: planner
+      mode: docs
+      issue: ${{ needs.gate.outputs.n }}
+      ref: ${{ needs.gate.outputs.branch }}
+      write: true
+  pr:
+    needs:
+    - gate
+    - spec
+    - docs-write
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.round == '1' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        N: ${{ needs.gate.outputs.n }}
+        BR: ${{ needs.gate.outputs.branch }}
+      run: |
+        if [ -n "$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BR" --state open --json number -q '.[0].number')" ]; then
+          echo "PR이 이미 있어요"; exit 0
+        fi
+        TITLE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq .title)
+        gh pr create -R "$GITHUB_REPOSITORY" --draft --base main --head "$BR" \
+          --title "#$N $TITLE" \
+          --body "Closes #$N"$'\n\n'"자동 파이프라인이 만든 PR이에요. 확정 스펙: \`docs/specs/$N.md\`"
+  qa-tests:
+    needs:
+    - gate
+    - pr
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.round == '1' }}
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: gpt
+      role: qa
+      mode: tests
+      issue: ${{ needs.gate.outputs.n }}
+      ref: ${{ needs.gate.outputs.branch }}
+      write: true
+      trailer: 'Acceptance: qa'
+  design:
+    needs:
+    - gate
+    - qa-tests
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' }}
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: claude
+      role: designer
+      mode: design
+      issue: ${{ needs.gate.outputs.n }}
+      ref: ${{ needs.gate.outputs.branch }}
+      write: true
+  dev:
+    needs:
+    - gate
+    - qa-tests
+    - design
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' }}
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: ${{ needs.gate.outputs.phase }}
+      role: developer
+      mode: build
+      issue: ${{ needs.gate.outputs.n }}
+      round: ${{ needs.gate.outputs.round }}
+      ref: ${{ needs.gate.outputs.branch }}
+      write: true
+      max_turns: '60'
+  verify:
+    needs:
+    - gate
+    - dev
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: ${{ needs.gate.outputs.branch }}
+        persist-credentials: false
+    - name: 검사 대상 커밋
+      id: sha
+      run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-node@v5
+      with:
+        node-version: lts/*
+    - name: 설치·검사 결과를 JSON과 로그로 기록
+      run: |
+        git show "$GITHUB_SHA:.github/scripts/orchestrator.py" > "$RUNNER_TEMP/orchestrator.py"
+        git show "$GITHUB_SHA:.ai/checks.json" > "$RUNNER_TEMP/checks.json"
+        python "$RUNNER_TEMP/orchestrator.py" check "$RUNNER_TEMP/checks.json" --out out
+    - uses: actions/upload-artifact@v4
+      with:
+        name: test-result-r${{ needs.gate.outputs.round }}
+        path: out/
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+  qa-verdict:
+    needs:
+    - gate
+    - verify
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' }}
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: gpt
+      role: qa
+      mode: verdict
+      issue: ${{ needs.gate.outputs.n }}
+      round: ${{ needs.gate.outputs.round }}
+      ref: ${{ needs.gate.outputs.branch }}
+      extra: test-result-r${{ needs.gate.outputs.round }}
+  next:
+    needs:
+    - gate
+    - branch
+    - spec
+    - docs-write
+    - pr
+    - qa-tests
+    - design
+    - dev
+    - verify
+    - qa-verdict
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@v5
+      with:
+        pattern: out-*
+        path: out
+    - if: ${{ needs.gate.outputs.docs != 'true' && needs.verify.result == 'success' }}
+      uses: actions/download-artifact@v5
+      with:
+        name: test-result-r${{ needs.gate.outputs.round }}
+        path: checks
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        N: ${{ needs.gate.outputs.n }}
+        R: ${{ needs.gate.outputs.round }}
+        BR: ${{ needs.gate.outputs.branch }}
+        DOCS: ${{ needs.gate.outputs.docs }}
+        FAILED: ${{ contains(needs.*.result, 'failure') }}
+        HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
+        TESTED_SHA: ${{ needs.verify.outputs.sha }}
+      run: |
+        RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        PR=$(gh pr list --head "$BR" --state open --json number -q '.[0].number')
+        stop() { gh issue edit "$N" --add-label needs-pm; gh issue comment "$N" --body "$1"$'\n\n'"실행 기록: $RUN_URL"$'\n'"다음 기능은 이 문제가 풀릴 때까지 기다려요."; exit 0; }
+
+        for q in out/*/ai-out/questions.md; do
+                    [ -s "$q" ] || continue
+                    gh issue comment "$N" --body-file "$q"
+                  done
+                  if [ "$FAILED" = "true" ]; then
+          stop "자동 진행이 중간에 멈췄어요 (${R}차). 실행 기록을 보고 고친 뒤 이 이슈에 \`/계속\`이라고 달면 이 기능을 처음부터 다시 해요."
+        fi
+
+        DEV=$(ls -d out/out-developer-build-r"$R" 2>/dev/null || true)
+        if [ -n "$DEV" ] && [ -n "$PR" ]; then
+          gh pr comment "$PR" --body-file "$DEV/ai-out/final.md"
+        fi
+        for q in out/*/ai-out/questions.md; do
+          [ -s "$q" ] || continue
+          [ -n "$PR" ] && gh pr comment "$PR" --body-file "$q"
+          stop "희수 님의 결정이 필요한 질문이 있어 멈췄어요. PR #$PR 댓글의 질문에 이 이슈 댓글로 답한 뒤 \`/계속\`이라고 달아 주세요."
+        done
+
+        if [ "$DOCS" = "true" ]; then
+          DF="out/out-planner-docs-r1/ai-out/final.md"
+          [ -s "$DF" ] && gh pr comment "$PR" --body-file "$DF"
+          RESULT=pass
+        else
+          VF="out/out-qa-verdict-r$R/ai-out/final.md"
+          RF="out/out-qa-verdict-r$R/ai-out/result.json"
+          [ -s "$VF" ] && gh pr comment "$PR" --body-file "$VF"
+          git show "$GITHUB_SHA:.github/scripts/orchestrator.py" > "$RUNNER_TEMP/orchestrator.py"
+          RESULT=$(python "$RUNNER_TEMP/orchestrator.py" decide "$RF" checks/checks.json "$TESTED_SHA" "$R" "$MAX_ROUNDS") || stop "응답 또는 검사 기록을 확인할 수 없어 중단했어요."
+          # A later push invalidates both the review and the test evidence.
+          CURRENT=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
+          [ "$CURRENT" = "$TESTED_SHA" ] || stop "검사 이후 코드가 바뀌었어요. /계속 으로 다시 검증하세요."
+        fi
+        case "$RESULT" in
+          pass)
+            git show "$GITHUB_SHA:.github/scripts/next-feature.sh" > "$RUNNER_TEMP/next.sh"
+            git show "$GITHUB_SHA:.github/scripts/finish-pr.sh" > "$RUNNER_TEMP/finish.sh"
+            bash "$RUNNER_TEMP/finish.sh" "$N" "$PR" "$BR" "$RUNNER_TEMP/next.sh"
+            ;;
+          retry)
+            { echo "[QA 반려] ${R}차: 다음 개발 담당은 아래 문제와 검사 로그를 해결하세요."; cat "$VF"; echo; tail -n 150 checks/test-result.txt; } > verdict.md
+            gh issue comment "$N" --body-file verdict.md
+            gh workflow run pipeline-build.yml --ref main -f issue="$N" -f round="$((R+1))"
+            ;;
+          *) stop "반복 한도 또는 사용자 결정이 필요해 중단했어요. 이슈의 QA 결과에 답하고 /계속 하세요." ;;
+        esac
+run-name: 'build #${{ inputs.issue }} round ${{ inputs.round }}'

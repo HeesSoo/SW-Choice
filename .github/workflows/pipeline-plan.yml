@@ -1,0 +1,274 @@
+name: pipeline-plan
+'on':
+  issues:
+    types:
+    - labeled
+  issue_comment:
+    types:
+    - created
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 서비스 재개 이슈 번호
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ai-pipeline
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: |-
+      ((github.event_name == 'issues'
+        && github.event.label.name == 'auto'
+        && github.event.sender.login == github.repository_owner)
+      || (github.event_name == 'issue_comment'
+        && !github.event.issue.pull_request
+        && github.event.comment.user.login == github.repository_owner
+        && contains(github.event.issue.labels.*.name, '서비스')
+        && (startsWith(github.event.comment.body, '/다시') || startsWith(github.event.comment.body, '/승인')))) || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      n: ${{ steps.s.outputs.n }}
+      stage: ${{ steps.s.outputs.stage }}
+    steps:
+    - id: s
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        N: ${{ inputs.issue || github.event.issue.number }}
+        EVENT: ${{ github.event_name }}
+        BODY: ${{ github.event.comment.body }}
+      run: |
+        [ "$GITHUB_REF_NAME" = main ] || exit 1
+        [[ "$N" =~ ^[1-9][0-9]*$ ]] || exit 1
+        sleep 5   # 템플릿 라벨이 모두 붙을 때까지 잠깐 기다림
+        LABELS=$(gh issue view "$N" --json labels -q '[.labels[].name] | join(",")')
+        if [ "$EVENT" = workflow_dispatch ]; then
+          case ",$LABELS," in *,서비스,*) STAGE=finalize;; *) echo "서비스 이슈만 재개 가능"; exit 1;; esac
+        elif [ "$EVENT" = issues ]; then
+          case ",$LABELS," in *,서비스,*) STAGE=draft;; *) STAGE=enqueue;; esac
+        else
+          case "$BODY" in /다시*) STAGE=draft;; *) STAGE=finalize;; esac
+        fi
+        if [ "$STAGE" = draft ] && [ "$EVENT" != issues ]; then
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" > "$RUNNER_TEMP/all-issues.json"
+          if jq -e --arg m "<!-- ai-service:$N:" '[.[][] | select((.body // "") | contains($m))] | length > 0' "$RUNNER_TEMP/all-issues.json" >/dev/null; then
+            echo "이미 기능이 생성됐습니다. 기존 기능 이슈에서 수정 요청하세요."; exit 1
+          fi
+        fi
+        if [ "$STAGE" = finalize ]; then
+          MERGED=$(gh pr list --head "auto/$N" --state merged --json number -q 'length')
+          [ "$MERGED" = 0 ] || STAGE=queue
+        fi
+        { echo "n=$N"; echo "stage=$STAGE"; } >> "$GITHUB_OUTPUT"
+        echo "이슈 $N · 단계 $STAGE" >> "$GITHUB_STEP_SUMMARY"
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+  enqueue:
+    needs: gate
+    if: ${{ needs.gate.outputs.stage == 'enqueue' || needs.gate.outputs.stage == 'queue' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        if [ "${{ needs.gate.outputs.stage }}" = enqueue ]; then
+          gh issue edit "${{ needs.gate.outputs.n }}" --add-label 대기
+        else
+          gh issue edit "${{ needs.gate.outputs.n }}" --remove-label needs-pm --remove-label needs-approval
+        fi
+        git show "$GITHUB_SHA:.github/scripts/next-feature.sh" > "$RUNNER_TEMP/next.sh"
+        bash "$RUNNER_TEMP/next.sh"
+  gpt-draft:
+    needs: gate
+    if: needs.gate.outputs.stage == 'draft'
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: gpt
+      role: planner
+      mode: service
+      issue: ${{ needs.gate.outputs.n }}
+  post-draft:
+    needs:
+    - gate
+    - gpt-draft
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: ${{ needs.gpt-draft.outputs.artifact }}
+        path: out
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: echo "기획 인계는 공용 에이전트 워크플로가 이슈에 기록했습니다."
+  claude-review:
+    needs:
+    - gate
+    - post-draft
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: claude
+      role: plan-reviewer
+      mode: review
+      issue: ${{ needs.gate.outputs.n }}
+      max_turns: '25'
+  post-review:
+    needs:
+    - gate
+    - claude-review
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    outputs:
+      go: ${{ steps.p.outputs.go }}
+    steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: ${{ needs.claude-review.outputs.artifact }}
+        path: out
+    - id: p
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        N: ${{ needs.gate.outputs.n }}
+        HUMAN: ${{ vars.HUMAN_APPROVAL }}
+      run: |
+        if [ -s out/ai-out/questions.md ]; then
+          gh issue comment "$N" --body-file out/ai-out/questions.md
+          gh issue edit "$N" --add-label needs-pm
+          gh issue comment "$N" --body "희수 님 확인이 꼭 필요한 항목이 있어 멈췄어요. 답을 댓글로 적고 \`/승인\`을 달면 이어서 해요."
+          echo "go=false" >> "$GITHUB_OUTPUT"
+        elif [ "$HUMAN" = "true" ]; then
+          gh issue edit "$N" --add-label needs-approval
+          gh issue comment "$N" --body "승인 스위치가 켜져 있어요. 괜찮으면 \`/승인\`, 고칠 점이 있으면 \`/다시 (고칠 점)\`을 달아 주세요."
+          echo "go=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "go=true" >> "$GITHUB_OUTPUT"
+        fi
+  branch:
+    needs:
+    - gate
+    - post-review
+    if: ${{ !cancelled() && !failure() && (needs.gate.outputs.stage == 'finalize' || needs.post-review.outputs.go == 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - env:
+        TOKEN: ${{ github.token }}
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        N: ${{ needs.gate.outputs.n }}
+      run: |
+        gh issue edit "$N" --remove-label needs-approval --remove-label needs-pm || true
+        BR="auto/$N"
+        if git ls-remote --exit-code --heads origin "$BR" >/dev/null; then
+          echo "$BR 브랜치가 이미 있어 이어서 써요"; exit 0
+        fi
+        AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+        git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/$BR"
+  claude-finalize:
+    needs:
+    - gate
+    - branch
+    uses: ./.github/workflows/_agent.yml
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+      actions: read
+      id-token: write
+    with:
+      agent: claude
+      role: plan-reviewer
+      mode: finalize
+      issue: ${{ needs.gate.outputs.n }}
+      ref: auto/${{ needs.gate.outputs.n }}
+      write: true
+      max_turns: '40'
+  plan-finish:
+    needs:
+    - gate
+    - claude-finalize
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@v5
+      with:
+        name: ${{ needs.claude-finalize.outputs.artifact }}
+        path: out
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        N: ${{ needs.gate.outputs.n }}
+        MAX_FEATURES: ${{ vars.MAX_FEATURES || '8' }}
+        HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
+      run: |
+        set -euo pipefail
+        BR="auto/$N"
+        RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        stop() { gh issue edit "$N" --add-label needs-pm; gh issue comment "$N" --body "$1"$'\n\n'"실행 기록: $RUN_URL"; exit 0; }
+        F=out/ai-out/features.json
+        jq -e 'type == "array" and length > 0' "$F" >/dev/null 2>&1 || stop "기능 목록(features.json)을 만들지 못해 멈췄어요. \`/승인\`을 다시 달면 확정 단계부터 다시 해요."
+
+        # 1) 기획 문서 PR
+        PR=$(gh pr list --head "$BR" --state open --json number -q '.[0].number // empty')
+        if [ -z "$PR" ]; then
+          gh pr create --base main --head "$BR" --title "기획 문서 확정 (#$N)" \
+            --body "Refs #$N"$'\n\n'"서비스 기획을 확정한 문서예요. 기능은 이슈로 나눠서 순서대로 진행해요."
+          PR=$(gh pr list --head "$BR" --state open --json number -q '.[0].number')
+        fi
+
+        # 2) Stable service/index markers prevent duplicate creation on resume.
+        git show "$GITHUB_SHA:.github/scripts/create-features.py" > "$RUNNER_TEMP/create-features.py"
+        python "$RUNNER_TEMP/create-features.py" "$F" > feature-list.txt || stop "기능 목록 생성 중 멈췄어요. 기존 이슈는 유지하며 중복 생성하지 않습니다. 로그 확인 후 /승인 하세요."
+        gh issue comment "$N" --body-file feature-list.txt
+
+        # 3) 기획 문서 PR 마무리 (자동이면 검사 후 merge하고 첫 기능 시작)
+        git show "$GITHUB_SHA:.github/scripts/next-feature.sh" > "$RUNNER_TEMP/next.sh"
+        git show "$GITHUB_SHA:.github/scripts/finish-pr.sh" > "$RUNNER_TEMP/finish.sh"
+        bash "$RUNNER_TEMP/finish.sh" "$N" "$PR" "$BR" "$RUNNER_TEMP/next.sh"
+run-name: 'plan #${{ inputs.issue || github.event.issue.number }} ${{ github.event_name }}'

@@ -1,0 +1,187 @@
+# SW-Choice용 Claude·GPT 자동화 v3.1
+
+이 수정본은 첨부된 starter-kit-v3에 오케스트레이션 보완을 적용한 키트입니다.
+SW-Choice 실제 소스, package.json, GitHub 설정은 제공되지 않아 확인하지 못했습니다.
+사용자 PC 파일이나 GitHub 저장소는 직접 변경하지 않았습니다.
+
+## 1. 확정 모델
+
+| 담당 | 모델 ID | 추론 수준 |
+|---|---|---|
+| GPT 기획·QA·v0.1 개발 | `gpt-6-astra` | `medium` |
+| Claude 기획 확정·디자인·v0.1 이후 개발 | `claude-opus-5-5` | `high` |
+
+GPT는 사용자가 마지막으로 선택한 **6 Astra Medium**입니다. 6.2가 아닙니다.
+`.ai/models.json`에 지정했습니다. 자동으로 더 비싼 모델로 전환하는 로직을 추가하지 않았습니다.
+실행 계정이 이 모델에 접근할 수 있어야 합니다. 이름·형식 검사는 실제 계정 접근권 검사와 다릅니다.
+
+모델 변경 우선순위:
+1. GitHub Variables의 `GPT_MODEL`, `GPT_EFFORT`, `CLAUDE_MODEL`, `CLAUDE_EFFORT`
+2. `.ai/models.json`의 `roles`에 해당 역할/제공자 설정
+3. 같은 파일의 `defaults`
+
+기존 Variables가 있다면 파일 설정을 덮어씁니다. 원하지 않는 이전 모델 변수를 지우세요.
+역할별 설정 예시(별도 비용 전환 없이 필요할 때 직접 수정):
+
+```json
+"roles": {
+  "qa": {
+    "gpt": { "model": "gpt-6-astra", "effort": "high" }
+  }
+}
+```
+
+현재 배포 기본값은 모든 GPT 역할 medium, 모든 Claude 역할 high입니다.
+`max_turns`는 추론 수준과 다른 작업 횟수 제한입니다.
+
+## 2. 오케스트레이션 설치란?
+
+별도 서버나 오케스트레이션 제품을 설치하지 않습니다.
+**GitHub Actions 워크플로 + Python/Bash 스크립트**가 중재자입니다.
+프로그램이 순서·결과 전달·검사·재시도·중단을 관리하고 두 AI가 맡은 작업을 수행합니다.
+Python·Node·gh는 GitHub-hosted Ubuntu runner에서 제공/설정합니다. 이 키트를 쓰기 위해 PC에 Python을 설치할 필요는 없습니다.
+Claude 구독 토큰 생성에는 기존 가이드의 Claude Code 설치·로그인이 필요합니다.
+
+## 3. 기존 SW-Choice 저장소에 반영
+
+1. 진행 중인 자동화가 있으면 `/멈춤`을 남기고 현재 실행이 끝나는 것을 확인합니다.
+2. Git에서 작업 브랜치를 만들고 현재 변경을 보존합니다.
+3. ZIP의 `starter-kit-v3.1` 폴더를 엽니다. 그 **안의 파일들**을 대상 저장소 최상위에 반영합니다.
+4. `.github/`, `.ai/`의 변경분을 반영합니다. 기존에 자체 CI가 있다면 `ci.yml`을 비교해서 기존 검사를 유지하며 합치세요. 사용자 정의 자동화는 삭제하지 않습니다.
+5. `CLAUDE.md`, `AGENTS.md`, `.gitignore`는 기존 내용을 보존하며 병합합니다.
+6. `docs/`, `design/`, `tests/acceptance/`는 원본 키트의 기본 문서입니다. 이미 실제 프로젝트 내용이 들어 있다면 덮어쓰지 않습니다.
+7. `.ai/checks.json`을 실제 프로젝트에 맞춥니다(다음 절).
+8. 변경을 PR로 올립니다. 기존 하네스 보호 CI가 켜져 있으면 `harness` 라벨을 붙입니다.
+9. 확인 후 main에 반영합니다. 현재 키트는 **기본 브랜치 main, 개인 소유 저장소**를 전제로 합니다. 조직 저장소의 명령 권한 규칙은 따로 바꿔야 합니다.
+
+ZIP의 `CHANGES.patch`는 첨부한 원본 키트 대비 변경 내역입니다. 이미 파일을 개인화했다면 무조건 적용하지 말고 비교용으로 사용하세요.
+
+## 4. 실제 프로젝트 검사 명령 맞추기
+
+기본 `.ai/checks.json`:
+
+```json
+{
+  "working_directory": ".",
+  "install": ["npm", "ci"],
+  "checks": [
+    {"name": "lint", "command": ["npm", "run", "lint"]},
+    {"name": "test", "command": ["npm", "test"]},
+    {"name": "build", "command": ["npm", "run", "build"]}
+  ],
+  "timeout_seconds": 900
+}
+```
+
+- `npm ci`에는 package-lock.json이 필요합니다. 기존 프로젝트가 pnpm/yarn이면 설치 명령·검사 명령과 runner의 패키지 매니저 준비 단계도 변경해야 합니다. 이 키트가 pnpm/yarn을 자동 설치하지는 않습니다.
+- Vitest가 watch 모드에 들어가는 구성이라면 `test` 명령을 `["npm","test","--","--run"]`으로 바꾸세요.
+- Jest·Node 내장 테스트에는 Vitest의 `--run` 옵션을 그대로 붙이지 않습니다.
+- Next.js에 lint 스크립트가 없다면 해당 버전과 프로젝트에 맞는 lint 명령을 먼저 구성하세요. 성공으로 가장하는 빈 명령을 만들지 않습니다.
+- 앱이 하위 폴더에 있으면 `working_directory`를 바꿉니다. 모노레포 전체 설치/검사가 필요하면 루트 명령을 쓰세요.
+- 테스트 스크립트가 `tests/acceptance/`를 실제로 실행하는지 확인해야 합니다.
+- 빌드에 환경 변수나 테스트 DB가 필요하면 workflow의 **검사 단계**에 필요한 테스트용 값만 설정하세요. 현재 키트에는 서비스별 DB/배포 설정이 없습니다.
+- 일반 기능 검사는 package.json이 없으면 실패합니다. package.json 자체가 없는 문서 전용 저장소에서는 CI가 앱 검사를 명시적으로 생략합니다.
+
+SW-Choice의 package.json을 확인하지 못했으므로 이 단계는 아직 사용자 프로젝트에 맞춰 검증되지 않았습니다.
+
+## 5. GitHub에서 처음 한 번 할 일
+
+기존 v3 설정을 했다면 그대로 재사용합니다.
+
+### Secrets
+
+Settings → Secrets and variables → Actions → Secrets:
+- `OPENAI_API_KEY`
+- `CLAUDE_CODE_OAUTH_TOKEN`
+
+Claude GitHub 앱도 해당 저장소에 설치되어 있어야 합니다.
+ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 API 비용이 발생합니다.
+
+### 권한과 브랜치
+
+- Settings → Actions → General: Read and write permissions, PR 생성 허용.
+- main 보호: PR 경유, 필수 검사 `test`. 완전 자동 merge를 원하면 사람의 승인 필수 규칙과 충돌하지 않아야 합니다.
+- 자동 merge는 기존 Vercel/GitHub 배포와 연결돼 있으면 운영 배포를 일으킬 수 있습니다. 이 키트 자체는 배포를 추가하지 않습니다.
+- merge 방식은 squash이며 저장소에서 허용되어야 합니다.
+
+### Variables (선택)
+
+- `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge. `true`면 기획 승인과 수동 merge 대기.
+- `MAX_FEATURES`: 기본 8.
+- `MAX_ROUNDS`: 기본 3. 1차 구현을 포함한 총 회차입니다.
+- 모델 변수는 1절 참고. 미등록이면 파일에 적힌 확정 모델 사용.
+
+### 실행 순서
+
+1. **Actions → setup-labels → Run workflow**: 새 `진행중` 라벨까지 만듭니다.
+2. **Actions → pipeline-preflight → Run workflow**: 모델 설정, Secret 등록 유무, 기본 검사 명령을 확인합니다. AI를 호출하지 않습니다.
+3. preflight 통과 후 Issues → New issue → 서비스 만들기.
+4. 처음에는 기존 서비스 전체 교체 대신 작은 리메이크 범위 한 개로 실제 호출·검사·merge까지 확인합니다.
+
+preflight는 토큰이 만료되지 않았는지, API에 모델 접근권이 있는지까지 확인하지 않습니다. 최초 AI 실행에서 확인됩니다.
+
+## 6. 실제 요청 예시
+
+> 기존 SW-Choice의 상품 목록 화면을 리메이크해줘.
+> 먼저 기존 기능·라우트·데이터 구조와 테스트를 분석해줘.
+> 기존 API와 데이터 구조, 로그인 흐름은 유지하고 목록 UI와 컴포넌트 구조만 개선해줘.
+> 새 프로젝트로 초기화하지 말고 기존 코드를 수정해줘.
+> 기능별 완료 조건을 정하고 인수 테스트·lint·build로 검증해줘.
+> DB 변경, 결제 추가, 자동화 설정 변경은 이번 범위에서 제외해줘.
+
+## 7. 중재자가 하는 일 / 확인하는 곳
+
+| 단계 | 관리 파일 | 확인 위치 |
+|---|---|---|
+| 서비스 기획·검토·기능 생성 | pipeline-plan.yml | Actions, 서비스 이슈 |
+| 역할 실행·모델 지정·결과 계약 검증 | _agent.yml, orchestrator.py | 각 job, 이슈 인계 댓글, artifact |
+| 기능 개발·실행 검사·QA·재시도 | pipeline-build.yml | Actions, 기능 이슈, PR |
+| 다음 기능 선택·실행 예약·실패 알림 | pipeline-queue.yml, queue.py | Actions, 진행중/대기/needs-pm 라벨 |
+| 중단·재개 | pipeline-control.yml | 이슈 명령과 댓글 |
+| 최종 검사·커밋 확인·merge | ci.yml, finish-pr.sh | PR 검사, Actions |
+
+각 역할 결과는 `status`, `summary`, `questions`, `features`의 JSON 계약을 따릅니다.
+- `completed`: 역할 작업 완료(그 자체로 merge 허가는 아님).
+- `changes_requested`: QA가 수정 요청.
+- `blocked`: 사용자 판단 또는 필요한 정보가 없어 중단.
+
+이슈 댓글에 역할·모드·회차·모델·실행 링크·기준 커밋·보고서를 남깁니다.
+검사 JSON에는 실제 exit code와 검사 대상 SHA가 있습니다. AI가 통과라 답해도 검사가 실패했거나 커밋이 다르면 통과시키지 않습니다.
+원본의 단순 첫 줄 "판정: 통과" 문자열을 merge 근거로 삼지 않습니다.
+artifact는 기본 14일 보존되고 이슈 인계 기록은 이슈에 남습니다.
+
+## 8. 중단과 재개
+
+- `/멈춤`: 현재 AI 프로세스를 즉시 종료하는 기능은 아닙니다. 이후 merge/다음 기능을 보류합니다.
+- 기능 이슈의 `/계속`: 현재 실행 중이면 중복 시작하지 않습니다. 완료된 실행이면 1차부터 재검증합니다. 내부 AI 대화창의 정확한 중간 지점 복원은 아닙니다.
+- 서비스 이슈의 `/승인` 또는 `/계속`: 기획 확정 재개. 이미 기획 PR이 merge됐다면 대기열 재개.
+- `/다시 (수정 사항)`: 기능 이슈 생성 전 기획 재작성. 생성 후에는 기존 기능 이슈를 수정합니다.
+- 기능 생성 도중 실패해도 `서비스 번호 + 기능 순번` 표식으로 기존 이슈를 재사용합니다. 이미 확정된 기능 내용이 바뀌면 중단합니다.
+- 반복 한도 도달 후 `/계속`은 새 1차를 시작하므로 추가 API 비용이 발생합니다.
+- 수동으로 workflow를 취소하면 완료 감시 workflow가 needs-pm을 남깁니다.
+
+워크플로 전체를 하나씩 처리합니다. 여러 서비스 요청을 동시에 몰아서 넣기보다 한 서비스씩 진행하세요. GitHub concurrency에는 대기 실행 수 제한이 있어, 취소된 요청은 Actions와 needs-pm을 확인하고 재개해야 합니다.
+
+## 9. 확인한 범위와 남은 검증
+
+로컬에서 중재자 회귀 테스트 24개, actionlint 워크플로 검사, 셸 문법 검사를 실행했습니다.
+검사 실패/다른 SHA/반복 한도/blocked 결과/모델 설정/기능 중복 생성/대기열 예약 등을 확인했습니다.
+
+아직 확인하지 않은 것:
+- 실제 GitHub API 이벤트 순서와 저장소 권한으로 끝까지 실행
+- 사용자 API 키·Claude 구독의 모델 접근권과 사용 한도
+- SW-Choice의 의존성 설치·테스트·빌드·배포
+- 기존 커스텀 워크플로와 병합 후 호환성
+
+완전 자동 개발은 기능의 실제 품질까지 보장하지 않습니다. 인수 테스트의 범위와 실제 앱 동작 검증이 필요합니다.
+브랜치 보호 검사 실패 시 검사를 없애서 통과시키지 말고 로그와 실제 검사 명령을 확인하세요.
+
+## 10. 모델 설정 참고
+
+- https://developers.openai.com/api/docs/models/gpt-6-astra
+- https://code.claude.com/docs/en/model-config
+- https://github.com/openai/codex-action/blob/v1/action.yml
+- https://code.claude.com/docs/en/cli-reference
+
+원본 역할 분담(v0.1은 GPT 개발, 이후 Claude 개발)은 유지했습니다.
+모델 선택과 오케스트레이션은 별개입니다. 중재자는 정해진 두 모델을 호출하며 세 번째 AI를 추가하지 않습니다.

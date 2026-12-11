@@ -1,0 +1,33 @@
+{
+  "working_directory": ".",
+  "install": [
+    "npm",
+    "ci"
+  ],
+  "checks": [
+    {
+      "name": "lint",
+      "command": [
+        "npm",
+        "run",
+        "lint"
+      ]
+    },
+    {
+      "name": "test",
+      "command": [
+        "npm",
+        "test"
+      ]
+    },
+    {
+      "name": "build",
+      "command": [
+        "npm",
+        "run",
+        "build"
+      ]
+    }
+  ],
+  "timeout_seconds": 900
+}

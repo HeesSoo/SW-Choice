@@ -1,0 +1,74 @@
+name: pipeline-control
+'on':
+  issue_comment:
+    types:
+    - created
+  pull_request:
+    types:
+    - closed
+permissions:
+  contents: read
+jobs:
+  control:
+    if: |-
+      (github.event_name == 'issue_comment'
+        && !github.event.issue.pull_request
+        && github.event.comment.user.login == github.repository_owner
+        && contains(github.event.issue.labels.*.name, 'auto')
+        && (startsWith(github.event.comment.body, '/멈춤') || startsWith(github.event.comment.body, '/계속')))
+      || (github.event_name == 'pull_request'
+        && github.event.pull_request.merged
+        && startsWith(github.event.pull_request.head.ref, 'auto/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        EVENT: ${{ github.event_name }}
+        BODY: ${{ github.event.comment.body }}
+        N: ${{ github.event.issue.number }}
+        HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
+      run: |
+        set -euo pipefail
+        if [ "$EVENT" = pull_request ]; then
+          gh workflow run pipeline-queue.yml --ref main
+          exit 0
+        fi
+        case "$BODY" in
+          /멈춤*)
+            gh issue edit "$N" --add-label needs-pm
+            gh issue comment "$N" --body "중단 요청을 기록했습니다. 현재 작업 뒤 merge와 다음 기능을 보류합니다."
+            ;;
+          /계속*)
+            # Don't queue an old round while the same feature is still running.
+            BUSY=$(gh run list --workflow pipeline-build.yml --limit 100 --json status,displayTitle -q "[.[] | select(.status != \"completed\" and (.displayTitle | startswith(\"build #$N \")))] | length")
+            if [ "$BUSY" != 0 ]; then
+              gh issue comment "$N" --body "이 기능이 아직 실행 중입니다. 완료 후 /계속 하세요."
+              exit 0
+            fi
+            gh issue edit "$N" --remove-label needs-pm --remove-label 진행중
+            LABELS=$(gh issue view "$N" --json labels -q '[.labels[].name] | join(",")')
+            STATE=$(gh issue view "$N" --json state -q .state)
+            if [ "$STATE" = CLOSED ]; then
+              gh workflow run pipeline-queue.yml --ref main
+            elif [[ ",$LABELS," == *,서비스,* ]]; then
+              gh workflow run pipeline-plan.yml --ref main -f issue="$N"
+            else
+              PR=$(gh pr list --head "auto/$N" --state open --json number -q '.[0].number // empty')
+              [ -z "$PR" ] || gh pr edit "$PR" --remove-label ready-to-merge
+              gh issue edit "$N" --remove-label 대기 --add-label 진행중
+              gh workflow run pipeline-build.yml --ref main -f issue="$N" -f round=1
+            fi
+            ;;
+        esac
+concurrency:
+  group: ai-control
+  cancel-in-progress: false
