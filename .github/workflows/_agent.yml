@@ -85,7 +85,7 @@ jobs:
     - name: 작업 정보 만들기 (main에 있는 스크립트 사용)
       env:
         GH_TOKEN: ${{ github.token }}
-        MAX_FEATURES: ${{ vars.MAX_FEATURES || '8' }}
+        MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}
         MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
       run: |
         git show "$GITHUB_SHA:.github/scripts/issue-context.sh" > "$RUNNER_TEMP/issue-context.sh"
@@ -134,7 +134,7 @@ jobs:
           diff *),Bash(git status *),Bash(npm *),Bash(npx *),Bash(pnpm *),Bash(yarn *)"
     - name: 응답 계약 검증 · 질문 발생 시 후속 단계 중단
       env:
-        MAX_FEATURES: ${{ vars.MAX_FEATURES || '8' }}
+        MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}
       run: |
         python "$RUNNER_TEMP/harness/orchestrator.py" normalize .ai-out/response.json "${{ inputs.mode }}"
         if [ "${{ inputs.mode }}" = finalize ]; then

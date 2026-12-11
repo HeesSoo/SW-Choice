@@ -244,7 +244,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
         N: ${{ needs.gate.outputs.n }}
-        MAX_FEATURES: ${{ vars.MAX_FEATURES || '8' }}
+        MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}
         HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
       run: |
         set -euo pipefail

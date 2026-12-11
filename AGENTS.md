@@ -28,3 +28,6 @@
 - 질문이 있으면 status=blocked와 questions를 채운다. 중재자가 즉시 후속 실행과 패치 적용을 중단한다.
 - 검사 실패 또는 다른 커밋의 검사 결과로 완료를 선언하지 않는다. QA 반려는 status=changes_requested로 반환한다.
 - 모델과 추론 강도는 `.ai/models.json` 또는 GitHub Variables에 지정되며, 문서상의 모델 이름으로 실행 설정을 대체하지 않는다.
+
+## 기준 문서
+- `docs/requirements.md`: 기존 SW-Choice 통합 요구사항. 기획·스펙·QA 판단의 기준 문서로 쓴다.

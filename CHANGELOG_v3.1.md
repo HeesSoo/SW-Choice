@@ -17,3 +17,8 @@
 
 보존: 원본 역할표, GitHub Actions 기반 실행, v0.1 개발 담당 전환, HUMAN_APPROVAL 기본 false.
 미포함: 로컬 VSCode 실행기, 실제 SW-Choice 코드 변경, 서버/DB/배포 연결, 실제 계정에서의 종단 간 테스트.
+
+## SW-Choice 적용 후 변경
+
+- 기능 수 기본 제한(8개) 제거: `MAX_FEATURES` 미등록·0이면 제한 없음, 숫자를 넣으면 상한(초과 시 잘라내지 않고 중단).
+- 통합 요구사항을 `docs/requirements.md`로 옮겨 역할 문서에서 기준 문서로 참조.

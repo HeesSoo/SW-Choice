@@ -10,6 +10,7 @@
 - 개발(`developer`): 이슈에 `v0.1` 라벨이 없을 때 (v0.1 이후)
 
 ## 문서
+- `docs/requirements.md` 기존 SW-Choice 통합 요구사항(기획·스펙·QA 판단의 기준 문서)
 - `docs/idea.md` 확정 사항과 결정 필요 / `docs/prd.md` 요구사항(REQ-xx) / `docs/screens.md` 화면(S-xx)
 - `docs/tech-stack.md` 기술 / `docs/design.md` 디자인 규칙 / `docs/decisions.md` 결정 로그
 - `docs/specs/<이슈번호>.md` 이슈별 확정 스펙 / `docs/HANDOFF.md` v0.1 인계 메모

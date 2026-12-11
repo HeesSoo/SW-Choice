@@ -107,7 +107,7 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 ### Variables (선택)
 
 - `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge. `true`면 기획 승인과 수동 merge 대기.
-- `MAX_FEATURES`: 기본 8.
+- `MAX_FEATURES`: 미등록 또는 `0`이면 기능 수 제한 없음(기본). 숫자를 넣으면 그 개수를 넘는 기획은 잘라내지 않고 멈춥니다.
 - `MAX_ROUNDS`: 기본 3. 1차 구현을 포함한 총 회차입니다.
 - 모델 변수는 1절 참고. 미등록이면 파일에 적힌 확정 모델 사용.
 

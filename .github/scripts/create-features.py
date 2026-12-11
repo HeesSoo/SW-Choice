@@ -6,8 +6,12 @@ from pathlib import Path
 def gh(*args): return subprocess.check_output(['gh',*args],text=True).strip()
 def main():
     n=os.environ['N']; repo=os.environ['GH_REPO']; features=json.loads(Path(sys.argv[1]).read_text())
-    maximum=int(os.getenv('MAX_FEATURES','8'))
-    if not isinstance(features,list) or not 1<=len(features)<=maximum: raise ValueError('기능 개수 오류')
+    # 비어 있거나 0이면 제한 없음. 양의 정수면 상한이며, 넘으면 잘라내지 않고 멈춘다.
+    raw=os.getenv('MAX_FEATURES','').strip() or '0'
+    if not (raw.isascii() and raw.isdigit()): raise ValueError('MAX_FEATURES는 0(제한 없음) 또는 양의 정수여야 합니다')
+    maximum=int(raw)
+    if not isinstance(features,list) or not features: raise ValueError('기능 목록이 비어 있습니다')
+    if maximum and len(features)>maximum: raise ValueError(f'기능 수({len(features)})가 MAX_FEATURES({maximum})를 넘었습니다')
     pages=json.loads(gh('api','--paginate','--slurp',f'repos/{repo}/issues?state=all&per_page=100'))
     existing=[x for page in pages for x in page if 'pull_request' not in x]
     linked=[x for x in existing if f'<!-- ai-service:{n}:' in (x.get('body') or '')]

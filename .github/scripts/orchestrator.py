@@ -19,7 +19,17 @@ def save(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
 
 
-def normalize(data, mode, maximum=8):
+def feature_limit(raw=None):
+    """MAX_FEATURES: 비어 있거나 0이면 제한 없음(None), 양의 정수면 그 개수가 상한."""
+    raw = (os.getenv('MAX_FEATURES', '') if raw is None else raw).strip()
+    if not raw:
+        return None
+    if not (raw.isascii() and raw.isdigit()):
+        raise ValueError('MAX_FEATURES는 0(제한 없음) 또는 양의 정수여야 합니다')
+    return int(raw) or None
+
+
+def normalize(data, mode, maximum=None):
     if not isinstance(data, dict) or set(data) != {'status', 'summary', 'questions', 'features'}:
         raise ValueError('결과 JSON 필드가 올바르지 않습니다')
     if data['status'] not in ('completed', 'changes_requested', 'blocked'):
@@ -37,8 +47,10 @@ def normalize(data, mode, maximum=8):
     if data['status'] == 'changes_requested' and mode != 'verdict':
         raise ValueError('changes_requested는 QA verdict 전용입니다')
     if mode == 'finalize' and data['status'] == 'completed':
-        if not 1 <= len(data['features']) <= maximum:
-            raise ValueError('기능 수가 허용 범위를 벗어났습니다. 목록을 잘라서 진행하지 않습니다')
+        if not data['features']:
+            raise ValueError('확정된 기능 목록이 비어 있습니다')
+        if maximum is not None and len(data['features']) > maximum:
+            raise ValueError(f'기능 수({len(data["features"])})가 MAX_FEATURES({maximum})를 넘었습니다. 목록을 잘라서 진행하지 않습니다')
         for f in data['features']:
             if not isinstance(f,dict) or set(f) != {'title','body','ui','docs','v01'}:
                 raise ValueError('기능 필드 오류')
@@ -132,7 +144,7 @@ def main():
             for k,v in result.items(): f.write(k+'='+v+'\n')
         print(json.dumps(result))
     elif args.cmd=='normalize':
-        data=normalize(read(args.response),args.mode,int(os.getenv('MAX_FEATURES','8')))
+        data=normalize(read(args.response),args.mode,feature_limit())
         out=Path(args.out); out.mkdir(parents=True,exist_ok=True)
         save(out/'result.json',data)
         (out/'final.md').write_text(data['summary']+'\n',encoding='utf-8')

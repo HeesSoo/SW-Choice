@@ -25,6 +25,15 @@ class ContractTests(unittest.TestCase):
  def test_feature_overflow_not_truncated(self):
   f={'title':'a','body':'b','ui':False,'docs':False,'v01':True}
   with self.assertRaises(ValueError): o.normalize(result(features=[f]*9),'finalize',8)
+ def test_feature_count_unlimited_by_default(self):
+  f={'title':'a','body':'b','ui':False,'docs':False,'v01':True}
+  self.assertEqual(len(o.normalize(result(features=[f]*30),'finalize')['features']),30)
+  with self.assertRaises(ValueError): o.normalize(result(features=[]),'finalize')
+ def test_feature_limit_setting(self):
+  for unlimited in ('','0','00',' '): self.assertIsNone(o.feature_limit(unlimited))
+  self.assertEqual(o.feature_limit('12'),12)
+  for bad in ('-1','abc','8.5'):
+   with self.assertRaises(ValueError): o.feature_limit(bad)
  def test_string_boolean_rejected(self):
   f={'title':'a','body':'b','ui':'false','docs':False,'v01':True}
   with self.assertRaises(ValueError): o.normalize(result(features=[f]),'finalize')
@@ -81,6 +90,15 @@ class FeatureResumeTests(unittest.TestCase):
  def test_resume_does_not_duplicate(self):
   self.invoke();self.invoke()
   self.assertEqual(sum(x[:2]==('issue','create') for x in self.calls),1)
+ def test_many_features_created_without_limit(self):
+  self.path.write_text(json.dumps([dict(self.item,title=f'기능 {i}') for i in range(20)]),encoding='utf-8')
+  with patch.dict(os.environ,{'MAX_FEATURES':''}): self.invoke()
+  self.assertEqual(sum(x[:2]==('issue','create') for x in self.calls),20)
+ def test_configured_limit_stops_before_creating(self):
+  self.path.write_text(json.dumps([self.item]*3),encoding='utf-8')
+  with patch.dict(os.environ,{'MAX_FEATURES':'2'}):
+   with self.assertRaises(ValueError): self.invoke()
+  self.assertFalse(any(x[:2]==('issue','create') for x in self.calls))
  def test_changed_manifest_stops(self):
   self.invoke();self.item['body']='범위 변경';self.path.write_text(json.dumps([self.item]))
   with self.assertRaises(ValueError): self.invoke()
