@@ -91,7 +91,7 @@ SW-Choice의 package.json을 확인하지 못했으므로 이 단계는 아직 �
 ### Secrets
 
 Settings → Secrets and variables → Actions → Secrets:
-- `OPENAI_API_KEY`
+- `OPENAI_API_KEY`: `USE_GPT=true`일 때만 필요. 미설정이면 GPT 역할도 Claude가 맡습니다(현재 기본).
 - `CLAUDE_CODE_OAUTH_TOKEN`
 
 Claude GitHub 앱도 해당 저장소에 설치되어 있어야 합니다.
@@ -109,7 +109,20 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 - `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge. `true`면 기획 승인과 수동 merge 대기.
 - `MAX_FEATURES`: 미등록 또는 `0`이면 기능 수 제한 없음(기본). 숫자를 넣으면 그 개수를 넘는 기획은 잘라내지 않고 멈춥니다.
 - `MAX_ROUNDS`: 기본 3. 1차 구현을 포함한 총 회차입니다.
+- `USE_GPT`: `true`면 원래 분담대로 GPT를 씁니다. 이 경로는 OpenAI API 키(구독과 별도 과금)를 쓰며 ChatGPT 구독으로 전환되지 않습니다. 미등록이면 모든 역할을 Claude가 맡습니다.
 - 모델 변수는 1절 참고. 미등록이면 파일에 적힌 확정 모델 사용.
+
+### GPT(Codex) PR 리뷰 — ChatGPT 구독 사용
+
+Actions 파이프라인 안에서는 GPT를 구독으로 실행할 수 없습니다. 파이프라인이 쓰는 codex-action은 API 키(별도 과금) 경로이고, Codex 계정 인증 CI는 OpenAI 공식 지침상 공개 저장소에서 쓰지 않습니다.
+대신 ChatGPT 구독에 포함된 Codex 코드 리뷰로 파이프라인 PR을 독립 검토합니다. OpenAI 서버에서 실행되며 API 키나 PC가 필요 없습니다.
+
+1. ChatGPT의 Codex에서 GitHub를 연결하고 이 저장소를 추가합니다.
+2. https://chatgpt.com/settings/code-review 에서 이 저장소의 코드 리뷰를 켜고 자동 리뷰를 All PRs로 설정합니다.
+3. `HUMAN_APPROVAL=true`로 두어야 merge 전에 Codex 리뷰를 볼 수 있습니다. false면 파이프라인이 리뷰를 기다리지 않고 merge합니다.
+4. 리뷰가 자동으로 달리지 않으면 PR에 `@codex review` 댓글을 답니다. 리뷰 기준은 `AGENTS.md`의 Code Review Rules입니다.
+
+확인 필요: 봇이 초안(draft)으로 만든 PR에도 자동 리뷰가 붙는지는 문서에 없어 첫 PR에서 확인합니다.
 
 ### 실행 순서
 

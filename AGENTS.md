@@ -2,6 +2,8 @@
 
 이 저장소는 Claude와 GPT가 역할을 나눠 자동으로 개발한다. 시작하기 전에 아래를 읽는다.
 
+> **현재 운영: 파이프라인은 Claude 단독, GPT(Codex)는 구독으로 PR 리뷰만.** GitHub Variables의 `USE_GPT`가 `true`가 아니면 아래에서 GPT 담당으로 적힌 역할(기획 초안·QA·v0.1 개발)도 Claude가 맡는다. 역할 규칙·형식·허용 파일은 담당 AI와 관계없이 그대로 지킨다. QA는 개발과 다른 실행이므로 개발 결과를 독립적으로 의심하고, 실제 검사 결과만 근거로 판정한다. 파이프라인 PR은 ChatGPT 구독의 Codex 코드 리뷰(자동 리뷰 또는 `@codex review` 댓글)가 독립적으로 검토하고, 희수가 그 리뷰와 검사 결과를 보고 merge한다.
+
 1. `.ai/team.md` — 팀 규칙(역할, 흐름, 질문 단계, 형식)
 2. `.ai/roles/<역할>.md` — 파이프라인이 알려 준 이번 역할
 
@@ -10,7 +12,7 @@
 - 개발(`developer`): 이슈에 `v0.1` 라벨이 있을 때만 (v0.1까지)
 
 ## Code Review Rules
-`@codex review`나 자동 리뷰를 할 때 이 기준을 쓴다.
+`@codex review`나 자동 리뷰를 할 때 이 기준을 쓴다. 기준 문서는 `docs/requirements.md`(전체 요구사항)와 `docs/specs/<이슈번호>.md`(이번 기능)다.
 ### 스펙 일치
 - 변경이 `docs/specs/<이슈번호>.md`의 완료 조건, `docs/design.md`와 어긋나면 지적한다.
 ### 동작과 안전

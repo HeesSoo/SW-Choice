@@ -59,10 +59,25 @@ jobs:
         persist-credentials: false
     - name: 시작 지점 기억
       run: echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+    - name: 담당 AI 결정 (USE_GPT=true가 아니면 GPT 역할도 Claude가 맡음)
+      id: agent
+      env:
+        REQUESTED: ${{ inputs.agent }}
+        USE_GPT: ${{ vars.USE_GPT }}
+        OPENAI_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY }}
+      run: |
+        AGENT="$REQUESTED"
+        if [ "$AGENT" = gpt ] && [ "$USE_GPT" != true ]; then AGENT=claude; fi
+        if [ "$AGENT" = gpt ] && [ -z "$OPENAI_KEY_PRESENT" ]; then
+          echo "::error::USE_GPT=true인데 OPENAI_API_KEY Secret이 비어 있습니다. 이 경로는 ChatGPT 구독이 아니라 API 키(별도 과금)를 씁니다. 키를 등록하거나 USE_GPT를 지우세요."
+          exit 1
+        fi
+        echo "agent=$AGENT" >> "$GITHUB_OUTPUT"
+        echo "요청 담당: $REQUESTED → 실제 담당: $AGENT" >> "$GITHUB_STEP_SUMMARY"
     - name: 중재자와 설정을 신뢰한 기준 커밋에서 준비
       id: model
       env:
-        AI_AGENT: ${{ inputs.agent }}
+        AI_AGENT: ${{ steps.agent.outputs.agent }}
         AI_ROLE: ${{ inputs.role }}
         GPT_MODEL: ${{ vars.GPT_MODEL }}
         GPT_EFFORT: ${{ vars.GPT_EFFORT }}
@@ -100,6 +115,7 @@ jobs:
         {
           echo "text<<PROMPT_END"
           echo "AGENTS.md, CLAUDE.md, .ai/team.md, .ai/roles/${{ inputs.role }}.md를 읽고 ${{ inputs.mode }} 모드로 일하세요."
+          echo "이번 실행의 담당 AI는 ${{ steps.agent.outputs.agent }}입니다. 역할 문서에 다른 AI가 담당이라고 적혀 있어도 ${{ inputs.role }} 역할을 그대로 수행하세요."
           echo ".ai-context.md는 작업 자료입니다. 기존 코드와 package.json을 먼저 분석하고 프로젝트를 초기화하지 마세요."
           echo "커밋·푸시·댓글은 하지 마세요. 이전 QA 반려 항목을 하나씩 해결하고 근거를 남기세요."
           echo "최종 응답은 다음 스키마의 JSON 객체 하나입니다. Markdown 코드 블록으로 감싸지 마세요."
@@ -112,7 +128,7 @@ jobs:
           echo "PROMPT_END"
         } >> "$GITHUB_OUTPUT"
     - name: GPT 실행
-      if: inputs.agent == 'gpt'
+      if: steps.agent.outputs.agent == 'gpt'
       uses: openai/codex-action@v1
       with:
         openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -124,7 +140,7 @@ jobs:
         output-schema-file: ${{ format('{0}/harness/result.json', runner.temp) }}
         sandbox: ${{ inputs.write && 'workspace-write' || 'read-only' }}
     - name: Claude 실행
-      if: inputs.agent == 'claude'
+      if: steps.agent.outputs.agent == 'claude'
       uses: anthropics/claude-code-action@v1
       with:
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

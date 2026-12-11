@@ -14,6 +14,7 @@ jobs:
     - name: 모델 설정과 인증 등록 확인
       env:
         OPENAI_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY }}
+        USE_GPT: ${{ vars.USE_GPT }}
         CLAUDE_TOKEN_PRESENT: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         GPT_MODEL: ${{ vars.GPT_MODEL }}
         GPT_EFFORT: ${{ vars.GPT_EFFORT }}
@@ -21,7 +22,11 @@ jobs:
         CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT }}
       run: |
         set -euo pipefail
-        [ -n "$OPENAI_KEY_PRESENT" ] || { echo "OPENAI_API_KEY를 Secrets에 등록하세요"; exit 1; }
+        if [ "$USE_GPT" = true ]; then
+          [ -n "$OPENAI_KEY_PRESENT" ] || { echo "USE_GPT=true이면 OPENAI_API_KEY를 Secrets에 등록하세요"; exit 1; }
+        else
+          echo "USE_GPT가 true가 아니라 모든 역할을 Claude가 맡습니다. OPENAI_API_KEY는 필요 없습니다."
+        fi
         [ -n "$CLAUDE_TOKEN_PRESENT" ] || { echo "CLAUDE_CODE_OAUTH_TOKEN을 Secrets에 등록하세요"; exit 1; }
         python .github/scripts/orchestrator.py model .ai/models.json gpt developer
         python .github/scripts/orchestrator.py model .ai/models.json claude plan-reviewer
