@@ -16,10 +16,16 @@ def main():
     finished=event.get('workflow_run')
     if finished:
         match=re.match(r'(?:build|plan) #(\d+)',finished.get('display_title',''))
-        if match:
-            n=match.group(1)
+        # skipped = 봇·다른 사람 댓글처럼 조건이 안 맞아 아무 job도 돌지 않은 실행. 실패가 아니며,
+        # 진행 중인 기능의 '진행중' 예약도 건드리면 안 된다.
+        issue=None
+        if match and finished.get('conclusion')!='skipped':
             # Read state at the moment of cleanup; reservation spans queued and running jobs.
-            issue=api(f'repos/{R}/issues/{n}')
+            issue=api(f'repos/{R}/issues/{match.group(1)}')
+            # PR 댓글로 깨어난 실행은 이슈 상태를 바꾸지 않는다(gh issue edit은 PR에 쓸 수 없다).
+            if 'pull_request' in issue: issue=None
+        if issue:
+            n=match.group(1)
             if '진행중' in labels(issue): edit(n,'--remove-label','진행중')
             if finished['conclusion']!='success':
                 edit(n,'--add-label','needs-pm')

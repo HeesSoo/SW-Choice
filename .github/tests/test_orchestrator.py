@@ -110,15 +110,19 @@ class QueueTests(unittest.TestCase):
    spec=importlib.util.spec_from_file_location('queue_helper',SCRIPTS/'queue.py')
    self.q=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.q)
   self.tmp=tempfile.TemporaryDirectory();self.event=Path(self.tmp.name)/'event.json';self.event.write_text('{}')
-  self.items=[];self.calls=[];self.runs=[];self.prs=[]
+  self.items=[];self.calls=[];self.runs=[];self.prs=[];self.issue_api={}
  def tearDown(self): self.tmp.cleanup()
+ def finish(self,title,conclusion):
+  self.event.write_text(json.dumps({'workflow_run':{'display_title':title,'conclusion':conclusion,'html_url':'https://example.test/run'}}))
+ def issue_writes(self):
+  return [x for x in self.calls if x[:2] in (('issue','edit'),('issue','comment'))]
  def item(self,n,labels,state='open',body=''):
   return {'number':n,'state':state,'state_reason':'completed' if state=='closed' else None,'labels':[{'name':x} for x in labels],'body':body}
  def gh(self,*args):
   self.calls.append(args)
   if args[:2]==('run','list'): return json.dumps(self.runs)
   if args[:2]==('pr','list'): return json.dumps(self.prs)
-  if args[0]=='api': return '[[]]'
+  if args[0]=='api': return json.dumps(self.issue_api) if '/issues/' in args[1] else '[[]]'
   return ''
  def invoke(self):
   with patch.dict(os.environ,{'GITHUB_EVENT_PATH':str(self.event)}),patch.object(self.q,'issues',lambda:self.items),patch.object(self.q,'gh',self.gh): self.q.main()
@@ -139,6 +143,16 @@ class QueueTests(unittest.TestCase):
   self.items=[self.item(1,['auto','서비스']),self.item(2,['auto','서비스']),self.item(3,['auto'],'closed','<!-- ai-service:1:feature:1 -->')]
   self.invoke();closes=[x for x in self.calls if x[:2]==('issue','close')]
   self.assertEqual(closes,[('issue','close','1','--reason','completed')])
+ def test_skipped_run_from_bot_comment_changes_nothing(self):
+  self.items=[self.item(4,['auto','진행중'])];self.finish('plan #4 issue_comment','skipped');self.invoke()
+  self.assertEqual(self.issue_writes(),[])
+ def test_run_woken_by_pr_comment_is_ignored(self):
+  self.issue_api={'number':3,'labels':[],'pull_request':{}};self.finish('plan #3 issue_comment','failure');self.invoke()
+  self.assertEqual(self.issue_writes(),[])
+ def test_real_failure_still_flags_issue(self):
+  self.issue_api={'number':4,'labels':[{'name':'진행중'}]};self.finish('build #4 round 1','failure');self.invoke()
+  self.assertIn(('issue','edit','4','--remove-label','진행중'),self.calls)
+  self.assertIn(('issue','edit','4','--add-label','needs-pm'),self.calls)
  def test_inflight_run_blocks_selection(self):
   self.items=[self.item(2,['auto','대기'])];self.runs=[{'status':'in_progress'}];self.invoke()
   self.assertFalse(any(x[:2]==('workflow','run') for x in self.calls))
