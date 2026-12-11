@@ -37,6 +37,21 @@ REPO="$GITHUB_REPOSITORY"
     gh api --paginate --slurp "repos/$REPO/issues/$PR/comments?per_page=100" \
       | jq -r '(add // []) | .[-20:][] | "\n[" + .user.login + " · " + .created_at + "]\n" + (.body // "")'
     echo "<<<자료 끝: PR 댓글>>>"
+
+    # 코드 리뷰(리뷰 본문·줄별 지적)는 일반 댓글과 다른 API에 있다. 공개 저장소이므로
+    # 저장소 주인과 Codex 봇이 쓴 것만 넣는다. 읽기에 실패해도 작업은 계속한다.
+    REVIEWERS='(.user.login // "") as $who | $who == $owner or (.user.type == "Bot" and ($who | test("codex"; "i")))'
+    echo
+    echo "<<<자료 시작: PR #$PR 코드 리뷰 (희수·Codex만, 최근 20개)>>>"
+    echo "리뷰가 가리키는 커밋이 지금 기준 커밋과 다르면 이미 고쳐졌을 수 있으니 현재 코드로 확인한다."
+    { gh api --paginate --slurp "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+        | jq -r --arg owner "${REPO%%/*}" "(add // []) | map(select(($REVIEWERS) and ((.body // \"\") != \"\"))) | .[-20:][]
+            | \"\n[\" + .user.login + \" · 리뷰 \" + .state + \" · 커밋 \" + ((.commit_id // \"\")[0:7]) + \"]\n\" + .body"
+      gh api --paginate --slurp "repos/$REPO/pulls/$PR/comments?per_page=100" \
+        | jq -r --arg owner "${REPO%%/*}" "(add // []) | map(select($REVIEWERS)) | .[-20:][]
+            | \"\n[\" + .user.login + \" · \" + .path + \":\" + ((.line // .original_line // 0) | tostring) + \" · 커밋 \" + ((.commit_id // \"\")[0:7]) + \"]\n\" + (.body // \"\")"
+    } || echo "(코드 리뷰를 읽지 못했어요)"
+    echo "<<<자료 끝: PR 코드 리뷰>>>"
   fi
 
   if [ -f .ai-out/test-result.txt ]; then

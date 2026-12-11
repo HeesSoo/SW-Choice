@@ -210,6 +210,8 @@ jobs:
     - uses: actions/checkout@v5
       with:
         ref: ${{ needs.gate.outputs.branch }}
+        # 다음 단계가 main 커밋($GITHUB_SHA)에서 검사 스크립트를 꺼내므로 전체 이력이 필요하다.
+        fetch-depth: 0
         persist-credentials: false
     - name: 검사 대상 커밋
       id: sha

@@ -35,7 +35,7 @@ fi
 PAUSED=$(gh issue list --label needs-pm --state open --json number -q 'length')
 if [ "${HUMAN_APPROVAL:-false}" = "true" ] || [ "$PAUSED" != 0 ]; then
   gh pr edit "$PR" --add-label ready-to-merge
-  gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 에서 Codex(GPT) 리뷰를 확인하고 merge해 주시면 다음 기능으로 넘어가요. Codex 리뷰가 없으면 PR에 \`@codex review\`라고 댓글을 달아 주세요."
+  gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 에서 Codex(GPT) 리뷰를 확인하고 merge해 주시면 다음 기능으로 넘어가요. Codex 리뷰가 없으면 PR에 \`@codex review\`라고 댓글을 달아 주세요. 리뷰 내용을 반영하려면 merge하지 말고 이 이슈에 \`/계속\`이라고 달아 주세요."
   exit 0
 fi
 
