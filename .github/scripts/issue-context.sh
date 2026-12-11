@@ -25,8 +25,9 @@ REPO="$GITHUB_REPOSITORY"
   gh api "repos/$REPO/issues/$N" --jq '"제목: " + .title + "\n라벨: " + ([.labels[].name] | join(", ")) + "\n\n" + (.body // "")'
   echo
   echo "--- 이슈 댓글 (최근 30개) ---"
+  # gh는 --slurp와 --jq를 함께 쓸 수 없어 jq로 따로 처리한다.
   gh api --paginate --slurp "repos/$REPO/issues/$N/comments?per_page=100" \
-    --jq 'add | .[-30:][] | "\n[" + .user.login + " · " + .created_at + "]\n" + .body'
+    | jq -r '(add // []) | .[-30:][] | "\n[" + .user.login + " · " + .created_at + "]\n" + (.body // "")'
   echo "<<<자료 끝: 이슈>>>"
 
   PR=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:auto/$N&state=open" --jq '.[0].number // empty')
@@ -34,7 +35,7 @@ REPO="$GITHUB_REPOSITORY"
     echo
     echo "<<<자료 시작: PR #$PR 댓글 (최근 20개)>>>"
     gh api --paginate --slurp "repos/$REPO/issues/$PR/comments?per_page=100" \
-      --jq 'add | .[-20:][] | "\n[" + .user.login + " · " + .created_at + "]\n" + .body'
+      | jq -r '(add // []) | .[-20:][] | "\n[" + .user.login + " · " + .created_at + "]\n" + (.body // "")'
     echo "<<<자료 끝: PR 댓글>>>"
   fi
 
