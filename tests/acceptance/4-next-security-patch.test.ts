@@ -16,7 +16,7 @@ const readJson = <T>(file: string): T => JSON.parse(readFileSync(join(root, file
 const pkg = readJson<PackageJson>("package.json");
 const lock = readJson<PackageLock>("package-lock.json");
 
-// 기준 커밋(5adc282 / 2836eea)의 값
+// 기준 커밋(main 분기 시점 5adc282, 스펙 결정 5)의 값
 const BASE_DEPENDENCIES_WITHOUT_NEXT: DepMap = {
   jose: "^6.2.10",
   mongodb: "^7.6.0",
