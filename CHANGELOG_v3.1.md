@@ -30,3 +30,5 @@
 - Codex 리뷰 요청 자동화: QA·검사를 통과해 merge 대기가 된 PR(기획·기능)에 `@codex review` 댓글을 자동으로 단다. `CODEX_REVIEW_TOKEN`(희수 계정 fine-grained 토큰, 선택)이 있으면 희수 이름으로, 없으면 Actions 봇으로. 실패해도 진행은 막지 않음.
 - 디자인 담당을 Codex(희수 PC, Figma)로 변경: `화면` 기능은 스펙·인수 테스트 뒤 `design-wait` 단계에서 멈추고 안내 댓글을 단다. Codex가 `design/handoff/<번호>.md`를 기능 브랜치에 푸시한 뒤 `/계속`하면 스펙·인수 테스트를 건너뛰고 개발부터 진행. `DESIGN_AGENT=claude`면 기존처럼 Claude가 HTML 시안을 자동 작성. verify·qa-verdict는 앞 단계가 성공했을 때만 실행.
 - PC 자동 디자인: `.ai/codex-design.sh` 추가. `디자인대기` 라벨 이슈를 찾아 `codex exec`(구독 로그인)로 Figma 디자인·시안·인계 md를 만들게 하고, 허용 경로만 커밋·푸시한 뒤 `/계속`을 단다(`--watch`로 반복). design-wait가 `디자인대기` 라벨을 붙이고, `/계속` 시 라벨을 뗀다. setup-labels에 라벨 추가.
+- 완전 자동 merge에 Codex 리뷰 관문: `HUMAN_APPROVAL=false`면 기능 PR은 QA·검사 뒤 `@codex review`를 요청하고 최대 `CODEX_REVIEW_WAIT_MIN`(기본 20)분 기다린다. 지적 없음 → 자동 merge·다음 기능, 지적(줄별 코멘트·P0/P1) → `[Codex 리뷰 반려]` 댓글과 함께 다음 차례 개발(반복 한도까지), Codex 환경 없음·무응답 → merge하지 않고 알림. `CODEX_REVIEW=off`로 끌 수 있음.
+- 기준 브랜치 분리: 기능·기획 PR의 merge 대상과 워크플로 실행 기준을 `main` 고정에서 **저장소 기본 브랜치**로 변경(`develop` 권장, `main`은 배포용). 기본 브랜치가 아닌 곳으로 merge되면 `Closes`가 동작하지 않으므로 pipeline-control이 merge된 `auto/N`의 기능 이슈를 직접 닫음. ci는 `develop` push에도 실행.

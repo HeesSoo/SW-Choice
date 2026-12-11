@@ -100,6 +100,14 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 
 ### 권한과 브랜치
 
+**기준 브랜치는 `develop`** (권장): 자동화는 저장소의 **기본 브랜치**로 기능 PR을 merge합니다. `main`은 배포용으로 두고, 희수가 확인한 뒤 `develop` → `main` PR로 올립니다.
+1. `main`에서 `develop` 브랜치를 만들어 푸시합니다(`git switch -c develop && git push -u origin develop`).
+2. Settings → General → Default branch를 **develop**으로 바꿉니다. 이슈 댓글·대기열 같은 이벤트 워크플로도 기본 브랜치의 파일로 실행되므로, 이후 자동화 설정(`.github/`, `.ai/`) 변경은 `develop`에 반영합니다.
+3. Settings → Branches에서 `develop`에도 보호 규칙을 겁니다(PR 경유, 필수 검사 `test`, 자동 merge를 쓰려면 사람 승인 필수는 끔). `main`은 사람 승인 필수로 더 엄격하게 둬도 됩니다.
+4. Vercel 등 배포가 `main`에 연결돼 있으면 기능 merge는 운영 배포를 일으키지 않고, `develop`은 미리보기 배포만 됩니다.
+5. 릴리스: GitHub에서 `develop` → `main` PR을 만들어 검사 통과 후 merge합니다. 자동화 설정이 바뀐 릴리스면 `harness` 라벨을 붙입니다.
+
+
 - Settings → Actions → General: Read and write permissions, PR 생성 허용.
 - main 보호: PR 경유, 필수 검사 `test`. 완전 자동 merge를 원하면 사람의 승인 필수 규칙과 충돌하지 않아야 합니다.
 - 자동 merge는 기존 Vercel/GitHub 배포와 연결돼 있으면 운영 배포를 일으킬 수 있습니다. 이 키트 자체는 배포를 추가하지 않습니다.
@@ -107,7 +115,9 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 
 ### Variables (선택)
 
-- `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge. `true`면 기획 승인과 수동 merge 대기.
+- `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge(기능 PR은 Codex 리뷰 통과 후). `true`면 기획 승인과 수동 merge 대기 — 기능마다 사람이 merge해야 하므로 완전 자동이 아닙니다.
+- `CODEX_REVIEW`: 미등록이면 자동 merge 전에 Codex 리뷰를 기다립니다. `off`면 Codex 리뷰 없이 QA·검사만으로 merge.
+- `CODEX_REVIEW_WAIT_MIN`: Codex 리뷰를 기다리는 시간(분, 기본 20). 넘기면 merge하지 않고 알립니다.
 - `MAX_FEATURES`: 미등록 또는 `0`이면 기능 수 제한 없음(기본). 숫자를 넣으면 그 개수를 넘는 기획은 잘라내지 않고 멈춥니다.
 - `MAX_ROUNDS`: 기본 3. 1차 구현을 포함한 총 회차입니다.
 - `DESIGN_AGENT`: 미등록이면 `화면` 기능은 디자인 단계에서 멈추고 Codex 디자인을 기다립니다(기본). `claude`면 Claude가 멈추지 않고 HTML 시안을 만듭니다.
@@ -121,8 +131,9 @@ Actions 파이프라인 안에서는 GPT를 구독으로 실행할 수 없습니
 
 1. ChatGPT의 Codex에서 GitHub를 연결하고 이 저장소를 추가합니다.
 2. https://chatgpt.com/settings/code-review 에서 이 저장소의 코드 리뷰를 켜고 자동 리뷰를 All PRs로 설정합니다.
-3. `HUMAN_APPROVAL=true`로 두어야 merge 전에 Codex 리뷰를 볼 수 있습니다. false면 파이프라인이 리뷰를 기다리지 않고 merge합니다.
-4. 파이프라인이 QA·검사를 통과한 PR을 merge 대기로 둘 때 `@codex review` 댓글을 자동으로 답니다(`CODEX_REVIEW_TOKEN` 참고). 리뷰가 안 달리면 직접 답니다. 자동 리뷰(All PRs)도 켜 두면 리뷰가 두 번 달릴 수 있으니, 그러면 한쪽을 끕니다. 리뷰 기준은 `AGENTS.md`의 Code Review Rules입니다.
+3. **Codex 클라우드 환경을 만듭니다**: https://chatgpt.com/codex/cloud/settings/environments 에서 SW-Choice 환경 생성. 없으면 `@codex review`에 "create an environment for this repo"라고만 답하고 리뷰하지 않습니다.
+4. `HUMAN_APPROVAL=false`(완전 자동)면 파이프라인이 Codex 리뷰를 요청하고 기다렸다가, 지적이 없으면 merge하고 지적(줄별 코멘트·P0/P1)이 있으면 Claude가 다음 차례에 고칩니다. `true`면 리뷰 요청만 하고 희수가 merge합니다.
+5. 파이프라인이 QA·검사를 통과한 PR을 merge 대기로 둘 때 `@codex review` 댓글을 자동으로 답니다(`CODEX_REVIEW_TOKEN` 참고). 리뷰가 안 달리면 직접 답니다. 자동 리뷰(All PRs)도 켜 두면 리뷰가 두 번 달릴 수 있으니, 그러면 한쪽을 끕니다. 리뷰 기준은 `AGENTS.md`의 Code Review Rules입니다.
 
 확인 필요: 봇이 초안(draft)으로 만든 PR에도 자동 리뷰가 붙는지는 문서에 없어 첫 PR에서 확인합니다.
 
@@ -162,9 +173,9 @@ Claude 실행은 GitHub 서버, Codex 리뷰는 OpenAI 서버에서 돌기 때�
 | 새 기능 요청 | 이슈 작성 → `auto` 라벨(서비스 단위면 `서비스`도) |
 | 기획 확인 | 이슈 댓글 `/승인` 또는 `/다시 (고칠 점)` |
 | 화면 디자인 | 이 단계만 PC의 Codex로(위 절). 푸시 후 휴대폰에서 `/계속` |
-| 결과 리뷰 | PR의 Codex 리뷰 읽기(요청 댓글은 자동). 안 달렸으면 PR에 `@codex review` |
-| 리뷰 반영 | **기능 이슈**에 `/계속` → Claude가 PR의 희수·Codex 코드 리뷰를 읽고 다시 개발·QA |
-| 끝내기 | 검사(✓)와 리뷰가 괜찮으면 PR에서 merge → 다음 기능 자동 시작 |
+| 리뷰·merge | `HUMAN_APPROVAL=false`면 할 일 없음: Codex 리뷰 요청·반영·merge·다음 기능까지 자동. `true`면 PR에서 Codex 리뷰를 보고 직접 merge |
+| 리뷰 직접 반영 | (`true`일 때) merge하지 말고 **기능 이슈**에 `/계속` → Claude가 PR의 희수·Codex 코드 리뷰를 읽고 다시 개발·QA |
+| 멈췄을 때 | 실제 오류·질문·Codex 무응답일 때만 이슈에 안내가 달립니다. 해결 후 `/계속` |
 | 멈추기 | 기능 이슈에 `/멈춤` |
 
 - 명령은 저장소 주인(희수) 계정으로 달아야 동작합니다.

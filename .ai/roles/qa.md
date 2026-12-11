@@ -9,7 +9,7 @@
 4. 구현 전이라 실패하는 것이 정상이다. `tests/acceptance/` 밖의 파일은 고치지 않는다.
 
 ## verdict 모드: 개발 뒤, 판정
-`.ai-out/test-result.txt`(실행 결과)와 변경 내용(`git diff origin/main...HEAD`)을 보고, 아래 형식으로만 답한다. 첫 줄은 정확히 `판정: 통과` 또는 `판정: 반려`다.
+`.ai-out/test-result.txt`(실행 결과)와 변경 내용(`git diff origin/<기준 브랜치>...HEAD`, 기준 브랜치는 `.ai-context.md`에 있음)을 보고, 아래 형식으로만 답한다. 첫 줄은 정확히 `판정: 통과` 또는 `판정: 반려`다.
 
 ```
 판정: 통과

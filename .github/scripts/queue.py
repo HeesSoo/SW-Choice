@@ -2,6 +2,7 @@
 """Single serialized scheduler. GitHub labels are durable reservations, not model memory."""
 import json,os,re,subprocess,sys
 R=os.environ['GH_REPO']
+BASE=os.environ.get('BASE_BRANCH') or 'main'  # 기준 브랜치(저장소 기본 브랜치)
 def gh(*args): return subprocess.check_output(['gh',*args],text=True).strip()
 def api(path): return json.loads(gh('api',path))
 def issues():
@@ -44,7 +45,7 @@ def main():
         n=waiting[0]['number']
         edit(n,'--add-label','진행중')
         try:
-            gh('workflow','run','pipeline-build.yml','--ref','main','-f',f'issue={n}','-f','round=1')
+            gh('workflow','run','pipeline-build.yml','--ref',BASE,'-f',f'issue={n}','-f','round=1')
         except subprocess.CalledProcessError:
             edit(n,'--add-label','needs-pm')
             comment(n,'실행 요청 실패 또는 응답 불명확. Actions 실행 여부를 확인한 뒤 /계속 하세요.')
@@ -63,6 +64,6 @@ def main():
     if v01 and all(x['state']=='closed' and x.get('state_reason')=='completed' for x in v01):
         tags=json.loads(gh('api','--paginate','--slurp',f'repos/{R}/tags?per_page=100'))
         if not any(t['name']=='v0.1.0' for page in tags for t in page):
-            sha=api(f'repos/{R}/commits/main')['sha']
+            sha=api(f'repos/{R}/commits/{BASE}')['sha']
             gh('api','-X','POST',f'repos/{R}/git/refs','-f','ref=refs/tags/v0.1.0','-f',f'sha={sha}')
 if __name__=='__main__': main()

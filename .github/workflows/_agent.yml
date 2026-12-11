@@ -97,11 +97,12 @@ jobs:
       with:
         name: ${{ inputs.extra }}
         path: .ai-out
-    - name: 작업 정보 만들기 (main에 있는 스크립트 사용)
+    - name: 작업 정보 만들기 (기준 브랜치에 있는 스크립트 사용)
       env:
         GH_TOKEN: ${{ github.token }}
         MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}
         MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
+        BASE_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
         git show "$GITHUB_SHA:.github/scripts/issue-context.sh" > "$RUNNER_TEMP/issue-context.sh"
         mkdir -p .ai-out
@@ -192,7 +193,7 @@ jobs:
     steps:
     - name: 작업 브랜치 확인
       run: |
-        case "${{ inputs.ref }}" in ""|main|master) echo "작업 브랜치가 아니라서 멈춰요"; exit 1;; esac
+        case "${{ inputs.ref }}" in ""|main|master|develop|"${{ github.event.repository.default_branch }}") echo "작업 브랜치가 아니라서 멈춰요"; exit 1;; esac
     - uses: actions/checkout@v5
       with:
         ref: ${{ inputs.ref }}
@@ -202,7 +203,7 @@ jobs:
       with:
         name: ${{ needs.run.outputs.artifact }}
         path: ${{ runner.temp }}/out
-    - name: 역할에 허용된 파일만 커밋 (main에 있는 스크립트 사용)
+    - name: 역할에 허용된 파일만 커밋 (기준 브랜치에 있는 스크립트 사용)
       env:
         TRAILER: ${{ inputs.trailer }}
       run: |

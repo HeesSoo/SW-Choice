@@ -16,6 +16,8 @@ concurrency:
   cancel-in-progress: false
 env:
   MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
+  # 기준 브랜치 = 저장소 기본 브랜치(develop 권장). 기능 PR은 여기로 merge된다.
+  BASE_BRANCH: ${{ github.event.repository.default_branch }}
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -43,7 +45,7 @@ jobs:
         N="$N_IN"; R="$R_IN"
                   [[ "$N" =~ ^[1-9][0-9]*$ && "$R" =~ ^[1-9][0-9]*$ && "$MAX_ROUNDS" =~ ^[1-9][0-9]*$ ]] || exit 1
                   [ "$R" -le "$MAX_ROUNDS" ] || exit 1
-                  [ "$GITHUB_REF_NAME" = main ] || { echo "main에서 실행하세요"; exit 1; }
+                  [ "$GITHUB_REF_NAME" = "$BASE_BRANCH" ] || { echo "기준 브랜치($BASE_BRANCH)에서 실행하세요"; exit 1; }
                   [ "$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq .state)" = open ] || exit 1
         if [ -z "$N" ] || [ -z "$R" ]; then echo "이슈 번호나 차례가 숫자가 아니에요"; exit 1; fi
         LABELS=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq '[.labels[].name] | join(",")')
@@ -136,7 +138,7 @@ jobs:
           echo "PR이 이미 있어요"; exit 0
         fi
         TITLE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq .title)
-        gh pr create -R "$GITHUB_REPOSITORY" --draft --base main --head "$BR" \
+        gh pr create -R "$GITHUB_REPOSITORY" --draft --base "$BASE_BRANCH" --head "$BR" \
           --title "#$N $TITLE" \
           --body "Closes #$N"$'\n\n'"자동 파이프라인이 만든 PR이에요. 확정 스펙: \`docs/specs/$N.md\`"
   qa-tests:
@@ -250,7 +252,7 @@ jobs:
     - uses: actions/checkout@v5
       with:
         ref: ${{ needs.gate.outputs.branch }}
-        # 다음 단계가 main 커밋($GITHUB_SHA)에서 검사 스크립트를 꺼내므로 전체 이력이 필요하다.
+        # 다음 단계가 기준 브랜치 커밋($GITHUB_SHA)에서 검사 스크립트를 꺼내므로 전체 이력이 필요하다.
         fetch-depth: 0
         persist-credentials: false
     - name: 검사 대상 커밋
@@ -334,6 +336,8 @@ jobs:
         FAILED: ${{ contains(needs.*.result, 'failure') }}
         HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
         CODEX_REVIEW_TOKEN: ${{ secrets.CODEX_REVIEW_TOKEN }}
+        CODEX_REVIEW: ${{ vars.CODEX_REVIEW }}
+        CODEX_REVIEW_WAIT_MIN: ${{ vars.CODEX_REVIEW_WAIT_MIN }}
         TESTED_SHA: ${{ needs.verify.outputs.sha }}
         DESIGN_WAIT: ${{ needs.design-wait.result == 'success' }}
       run: |
@@ -381,12 +385,12 @@ jobs:
           pass)
             git show "$GITHUB_SHA:.github/scripts/next-feature.sh" > "$RUNNER_TEMP/next.sh"
             git show "$GITHUB_SHA:.github/scripts/finish-pr.sh" > "$RUNNER_TEMP/finish.sh"
-            bash "$RUNNER_TEMP/finish.sh" "$N" "$PR" "$BR" "$RUNNER_TEMP/next.sh"
+            ROUND="$R" bash "$RUNNER_TEMP/finish.sh" "$N" "$PR" "$BR" "$RUNNER_TEMP/next.sh"
             ;;
           retry)
             { echo "[QA 반려] ${R}차: 다음 개발 담당은 아래 문제와 검사 로그를 해결하세요."; cat "$VF"; echo; tail -n 150 checks/test-result.txt; } > verdict.md
             gh issue comment "$N" --body-file verdict.md
-            gh workflow run pipeline-build.yml --ref main -f issue="$N" -f round="$((R+1))"
+            gh workflow run pipeline-build.yml --ref "$BASE_BRANCH" -f issue="$N" -f round="$((R+1))"
             ;;
           *) stop "반복 한도 또는 사용자 결정이 필요해 중단했어요. 이슈의 QA 결과에 답하고 /계속 하세요." ;;
         esac

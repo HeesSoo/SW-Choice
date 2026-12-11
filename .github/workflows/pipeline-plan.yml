@@ -17,6 +17,9 @@ permissions:
 concurrency:
   group: ai-pipeline
   cancel-in-progress: false
+env:
+  # 기준 브랜치 = 저장소 기본 브랜치(develop 권장). 기능 PR은 여기로 merge된다.
+  BASE_BRANCH: ${{ github.event.repository.default_branch }}
 jobs:
   gate:
     if: |-
@@ -41,7 +44,7 @@ jobs:
         EVENT: ${{ github.event_name }}
         BODY: ${{ github.event.comment.body }}
       run: |
-        [ "$GITHUB_REF_NAME" = main ] || exit 1
+        [ "$GITHUB_REF_NAME" = "$BASE_BRANCH" ] || exit 1
         [[ "$N" =~ ^[1-9][0-9]*$ ]] || exit 1
         sleep 5   # 템플릿 라벨이 모두 붙을 때까지 잠깐 기다림
         LABELS=$(gh issue view "$N" --json labels -q '[.labels[].name] | join(",")')
@@ -261,7 +264,7 @@ jobs:
         # 1) 기획 문서 PR
         PR=$(gh pr list --head "$BR" --state open --json number -q '.[0].number // empty')
         if [ -z "$PR" ]; then
-          gh pr create --base main --head "$BR" --title "기획 문서 확정 (#$N)" \
+          gh pr create --base "$BASE_BRANCH" --head "$BR" --title "기획 문서 확정 (#$N)" \
             --body "Refs #$N"$'\n\n'"서비스 기획을 확정한 문서예요. 기능은 이슈로 나눠서 순서대로 진행해요."
           PR=$(gh pr list --head "$BR" --state open --json number -q '.[0].number')
         fi

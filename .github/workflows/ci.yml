@@ -11,6 +11,7 @@ name: ci
   push:
     branches:
     - main
+    - develop
   workflow_dispatch:
     inputs:
       request_id:
@@ -27,11 +28,12 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
     - name: 인수 테스트 보호 (QA만 tests/acceptance를 바꿀 수 있음)
-      if: github.ref != 'refs/heads/main'
+      if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'
       env:
         BASE: ${{ github.event.pull_request.base.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
-        BASE="${BASE:-$(git merge-base origin/main HEAD)}"
+        BASE="${BASE:-$(git merge-base "origin/$DEFAULT_BRANCH" HEAD)}"
         BAD=0
         for c in $(git rev-list "$BASE..HEAD"); do
           if git diff-tree --no-commit-id --name-only -r "$c" | grep -q '^tests/acceptance/'; then
@@ -62,9 +64,10 @@ jobs:
     - name: 프로젝트 검사
       env:
         BASE: ${{ github.event.pull_request.base.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
-        # main push uses the checked-out main; PR/dispatch uses the trusted base branch.
-        TRUSTED="${BASE:-origin/main}"
+        # PR은 기준 커밋, 그 밖(push·dispatch)은 기본 브랜치의 검사 설정을 믿는다.
+        TRUSTED="${BASE:-origin/$DEFAULT_BRANCH}"
         git show "$TRUSTED:.github/scripts/orchestrator.py" > "$RUNNER_TEMP/orchestrator.py"
         git show "$TRUSTED:.ai/checks.json" > "$RUNNER_TEMP/checks.json"
         python "$RUNNER_TEMP/orchestrator.py" check "$RUNNER_TEMP/checks.json" --mode docs --out .ai-out --strict

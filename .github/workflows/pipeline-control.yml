@@ -8,6 +8,9 @@ name: pipeline-control
     - closed
 permissions:
   contents: read
+env:
+  # 기준 브랜치 = 저장소 기본 브랜치(develop 권장). 기능 PR은 여기로 merge된다.
+  BASE_BRANCH: ${{ github.event.repository.default_branch }}
 jobs:
   control:
     if: |-
@@ -35,11 +38,17 @@ jobs:
         EVENT: ${{ github.event_name }}
         BODY: ${{ github.event.comment.body }}
         N: ${{ github.event.issue.number }}
+        HEAD_REF: ${{ github.event.pull_request.head.ref }}
         HUMAN_APPROVAL: ${{ vars.HUMAN_APPROVAL }}
       run: |
         set -euo pipefail
         if [ "$EVENT" = pull_request ]; then
-          gh workflow run pipeline-queue.yml --ref main
+          # 기본 브랜치가 아닌 곳으로 merge하면 'Closes #N'이 이슈를 닫지 않으므로 직접 닫는다(서비스 이슈 제외).
+          M="${HEAD_REF#auto/}"
+          if [[ "$M" =~ ^[1-9][0-9]*$ ]] && ! gh issue view "$M" --json labels -q '.labels[].name' | grep -qx '서비스'; then
+            gh issue close "$M" --reason completed >/dev/null 2>&1 || true
+          fi
+          gh workflow run pipeline-queue.yml --ref "$BASE_BRANCH"
           exit 0
         fi
         case "$BODY" in
@@ -59,14 +68,14 @@ jobs:
             LABELS=$(gh issue view "$N" --json labels -q '[.labels[].name] | join(",")')
             STATE=$(gh issue view "$N" --json state -q .state)
             if [ "$STATE" = CLOSED ]; then
-              gh workflow run pipeline-queue.yml --ref main
+              gh workflow run pipeline-queue.yml --ref "$BASE_BRANCH"
             elif [[ ",$LABELS," == *,서비스,* ]]; then
-              gh workflow run pipeline-plan.yml --ref main -f issue="$N"
+              gh workflow run pipeline-plan.yml --ref "$BASE_BRANCH" -f issue="$N"
             else
               PR=$(gh pr list --head "auto/$N" --state open --json number -q '.[0].number // empty')
               [ -z "$PR" ] || gh pr edit "$PR" --remove-label ready-to-merge
               gh issue edit "$N" --remove-label 대기 --add-label 진행중
-              gh workflow run pipeline-build.yml --ref main -f issue="$N" -f round=1
+              gh workflow run pipeline-build.yml --ref "$BASE_BRANCH" -f issue="$N" -f round=1
             fi
             ;;
         esac
