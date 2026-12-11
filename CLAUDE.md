@@ -2,14 +2,14 @@
 
 이 저장소는 Claude와 GPT가 역할을 나눠 자동으로 개발한다. 시작하기 전에 아래를 읽는다.
 
-> **현재 운영: 파이프라인은 Claude 단독, GPT(Codex)는 구독으로 PR 리뷰와 화면 디자인(희수 PC에서 Figma로)만.** GitHub Variables의 `USE_GPT`가 `true`가 아니면 아래에서 GPT 담당으로 적힌 역할(기획 초안·QA·v0.1 개발)도 Claude가 맡는다. 역할 규칙·형식·허용 파일은 담당 AI와 관계없이 그대로 지킨다. QA는 개발과 다른 실행이므로 개발 결과를 독립적으로 의심하고, 실제 검사 결과만 근거로 판정한다. 파이프라인 PR은 ChatGPT 구독의 Codex 코드 리뷰(자동 리뷰 또는 `@codex review` 댓글)가 독립적으로 검토하고, 희수가 그 리뷰와 검사 결과를 보고 merge한다. `화면` 기능은 파이프라인이 스펙·인수 테스트 뒤 멈추고, 희수가 PC에서 Codex로 디자인한 뒤 `/계속`하면 개발이 이어진다(`.ai/roles/designer.md`).
+> **현재 운영: 기획·디자인·개발·QA 모두 Claude(GitHub Actions).** GPT/Codex는 쓰지 않는다(`USE_GPT`가 `true`가 아니면 GPT 담당으로 적힌 역할도 Claude가 맡는다). 역할 규칙·형식·허용 파일은 담당 AI와 관계없이 그대로 지킨다. QA는 개발과 다른 실행이므로 개발 결과를 독립적으로 의심하고, 실제 검사 결과만 근거로 판정한다. QA와 검사를 통과하면 파이프라인이 회의록(`docs/meetings/<이슈번호>.md`)을 남기고 기준 브랜치(`develop`)에 자동 merge한다. 운영 배포(`main`)는 희수가 결정한다. Codex 리뷰(`CODEX_REVIEW=required`)·Codex 디자인(`DESIGN_AGENT=codex`)은 선택 기능이다.
 
 1. `.ai/team.md` — 팀 규칙(역할, 흐름, 질문 단계, 형식)
 2. `.ai/roles/<역할>.md` — 파이프라인이 알려 준 이번 역할
 
 ## Claude의 역할
 - 기획 확정·기능 목록·확정 스펙(`plan-reviewer`): 항상
-- 디자인(`designer`): GitHub Variables `DESIGN_AGENT=claude`일 때만 (기본은 Codex)
+- 디자인(`designer`): 항상 (`DESIGN_AGENT=codex`일 때만 Codex)
 - 개발(`developer`): 이슈에 `v0.1` 라벨이 없을 때 (v0.1 이후)
 
 ## 문서

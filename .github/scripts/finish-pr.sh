@@ -6,7 +6,8 @@
 #  - 아니면: 검사(ci.yml의 test)를 돌려 통과하고, 기능 PR이면 Codex 리뷰도 통과하면 merge하고 다음 기능을 시작한다.
 #    Codex가 고칠 점을 남기면 다음 차례 개발을 시작한다(반복 한도까지).
 # 필요한 환경 변수: GH_TOKEN, GH_REPO, HUMAN_APPROVAL
-# 선택: CODEX_REVIEW_TOKEN, ROUND(기능 PR의 차례), MAX_ROUNDS, CODEX_REVIEW(off면 Codex 관문 생략), CODEX_REVIEW_WAIT_MIN(기본 20)
+# 선택: ROUND(기능 PR의 차례), MINUTES_SCRIPT(회의록 스크립트), MAX_ROUNDS,
+#       CODEX_REVIEW(required면 Codex 리뷰 관문 사용, 기본 off), CODEX_REVIEW_WAIT_MIN(기본 20), CODEX_REVIEW_TOKEN
 set -euo pipefail
 N="$1"; PR="$2"; BR="$3"; NEXT_SCRIPT="$4"
 R="$GH_REPO"
@@ -72,6 +73,10 @@ codex_gate() {
 }
 
 gh pr ready "$PR" >/dev/null 2>&1 || true
+# 기능 PR이면 회의록(docs/meetings/<번호>.md)을 먼저 커밋한다. 아래 검사는 회의록이 들어간 최종 커밋에서 돈다.
+if [ -n "${ROUND:-}" ] && [ -n "${MINUTES_SCRIPT:-}" ]; then
+  bash "$MINUTES_SCRIPT" "$N" "$PR" "$BR" "$ROUND" || echo "::warning::회의록을 만들지 못했어요. merge는 계속합니다."
+fi
 SHA=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
 
 # 검사 실행 (자동화가 만든 PR에는 GitHub가 검사를 저절로 돌리지 않아서 직접 실행)
@@ -97,13 +102,13 @@ if [ "${HUMAN_APPROVAL:-false}" = "true" ] && { [ "$TARGET" = main ] || [ "$TARG
 echo "merge 대상: $TARGET · 사람 merge 대기: $MANUAL · 멈춘 이슈: $PAUSED"
 if [ "$MANUAL" = "true" ] || [ "$PAUSED" != 0 ]; then
   gh pr edit "$PR" --add-label ready-to-merge
-  request_codex_review
-  gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 에 Codex(GPT) 리뷰를 요청했으니 리뷰를 확인하고 merge해 주시면 다음 기능으로 넘어가요. 리뷰가 달리지 않으면 PR에 \`@codex review\`라고 직접 달아 주세요. 리뷰 내용을 반영하려면 merge하지 말고 이 이슈에 \`/계속\`이라고 달아 주세요."
+  if [ "${CODEX_REVIEW:-off}" = required ]; then request_codex_review; fi
+  gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 을 확인하고 merge해 주시면 다음 기능으로 넘어가요. 고칠 점이 있으면 merge하지 말고 이 이슈에 적은 뒤 \`/계속\`이라고 달아 주세요."
   exit 0
 fi
 
 # 자동 모드: 기능 PR(ROUND가 있을 때)은 Codex 리뷰를 통과해야 merge한다. CODEX_REVIEW=off면 건너뛴다.
-if [ -n "${ROUND:-}" ] && [ "${CODEX_REVIEW:-required}" != off ]; then
+if [ -n "${ROUND:-}" ] && [ "${CODEX_REVIEW:-off}" = required ]; then
   codex_gate
   echo "Codex 리뷰 관문: $GATE"
   case "$GATE" in
@@ -135,10 +140,10 @@ if ! gh api -X PUT "repos/$R/pulls/$PR/merge" -f merge_method=squash -f sha="$SH
 fi
 jq -e '.merged == true' "$RUNNER_TEMP/merge-result.json" >/dev/null || stop "GitHub가 merge 완료를 확인하지 않았어요."
 gh api -X DELETE "repos/$R/git/refs/heads/$BR" >/dev/null 2>&1 || true
-if [ -n "${ROUND:-}" ] && [ "${CODEX_REVIEW:-required}" != off ]; then
-  gh issue comment "$N" --body "QA·검사·Codex 리뷰를 통과해서 PR #$PR 을 자동으로 merge했어요."
+if [ -n "${ROUND:-}" ] && [ "${CODEX_REVIEW:-off}" = required ]; then
+  gh issue comment "$N" --body "QA·검사·Codex 리뷰를 통과해서 PR #$PR 을 \`$TARGET\`에 자동으로 merge했어요. 회의록: \`docs/meetings/$N.md\`"
 else
-  gh issue comment "$N" --body "QA와 검사를 통과해서 PR #$PR 을 자동으로 merge했어요."
+  gh issue comment "$N" --body "QA와 검사를 통과해서 PR #$PR 을 \`$TARGET\`에 자동으로 merge했어요.$( [ -n "${ROUND:-}" ] && echo " 회의록: \`docs/meetings/$N.md\`")"
 fi
 if ! gh issue view "$N" --json labels -q '.labels[].name' | grep -qx '서비스'; then
   gh issue close "$N" >/dev/null 2>&1 || true

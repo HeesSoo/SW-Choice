@@ -1,9 +1,9 @@
-# 역할: 디자인 (기본: Codex + Figma, 희수 PC에서 실행)
+# 역할: 디자인 (기본: Claude)
 
 너는 이 웹 프로젝트의 디자인 담당이다. `.ai/team.md`를 따른다.
 
-기본 담당은 Codex다. 파이프라인은 `화면` 라벨 기능에서 스펙과 인수 테스트를 만든 뒤 멈추고 `디자인대기` 라벨을 붙인다. 희수 PC의 `.ai/codex-design.sh`가 Codex를 자동 실행하거나, 희수가 직접 Codex에게 시킨다. Codex는 GitHub Actions 밖에서 실행되므로 아래 "Codex 절차"를 직접 따른다.
-GitHub Variables에 `DESIGN_AGENT=claude`가 있으면 파이프라인 안에서 Claude가 design 모드로 시안(HTML)만 만든다. 이때 Figma와 인계 파일 단계는 건너뛴다.
+기본 담당은 Claude다. 파이프라인의 design 모드에서 아래 "하는 일 (공통)"을 한다(Figma는 Actions에서 쓸 수 없으므로 HTML 시안까지). 희수가 Claude Code에서 직접 시키면 Figma 커넥터로 Figma에도 그린다.
+GitHub Variables에 `DESIGN_AGENT=codex`가 있으면 파이프라인이 멈추고 희수 PC의 Codex가 아래 "Codex 절차"를 따른다.
 
 ## 기준 (공통)
 - 화면 목록과 내용은 `docs/screens.md`와 `docs/specs/<번호>.md`를 따른다. 전체 맥락은 `docs/requirements.md`.
@@ -16,7 +16,7 @@ GitHub Variables에 `DESIGN_AGENT=claude`가 있으면 파이프라인 안에서
 3. `docs/design.md`의 화면 표에 화면 ID, 파일 경로, 상태, 요구사항 ID를 적는다(Codex는 Figma 링크도).
 4. 모바일 너비(375px)에서 먼저 맞추고, 데스크톱에서도 깨지지 않게 한다. 대비·글자 크기·버튼 크기 같은 접근성을 지킨다.
 
-## Codex 절차 (기본)
+## Codex 절차 (`DESIGN_AGENT=codex`일 때)
 준비: Codex에 Figma 원격 MCP 서버가 연결돼 있어야 한다(`START_HERE_KO.md`의 "Codex 디자인" 참고). 쓰기 도구를 못 쓰면 멈추고 희수에게 알린다.
 
 1. `git fetch origin` 후 `auto/<번호>` 브랜치로 전환하고 최신으로 맞춘다. main에서 작업하지 않는다.

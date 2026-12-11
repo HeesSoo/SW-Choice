@@ -1,6 +1,6 @@
 # 디자인 규칙
 
-작성·관리: 디자인 담당(기본 Codex). 화면 시안은 `design/screens/<화면ID>.html`, 기능별 인계는 `design/handoff/<이슈번호>.md`.
+작성·관리: 디자인 담당(Claude). 화면 시안은 `design/screens/<화면ID>.html`, 기능별 인계는 `design/handoff/<이슈번호>.md`.
 
 Figma 파일: (희수가 Figma 디자인 파일 링크를 여기에 적는다)
 

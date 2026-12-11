@@ -166,7 +166,7 @@ jobs:
     needs:
     - gate
     - qa-tests
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' && vars.DESIGN_AGENT == 'claude' }}
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' && vars.DESIGN_AGENT != 'codex' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -182,13 +182,13 @@ jobs:
       issue: ${{ needs.gate.outputs.n }}
       ref: ${{ needs.gate.outputs.branch }}
       write: true
-  # 기본 디자인 담당은 희수 PC의 Codex(Figma)다. 구독 Codex는 Actions에서 돌 수 없으므로
-  # 여기서 멈추고 알린다. 디자인을 푸시한 뒤 /계속 하면 개발부터 이어 간다.
+  # DESIGN_AGENT=codex일 때만: 희수 PC의 Codex(Figma) 디자인을 기다린다. 구독 Codex는 Actions에서 돌 수 없어
+  # 여기서 멈추고 알린다. 디자인을 푸시한 뒤 /계속 하면 개발부터 이어 간다. 기본은 위 design 단계에서 Claude가 바로 디자인한다.
   design-wait:
     needs:
     - gate
     - qa-tests
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' && needs.gate.outputs.designed != 'true' && vars.DESIGN_AGENT != 'claude' }}
+    if: ${{ !cancelled() && !failure() && needs.gate.outputs.docs != 'true' && needs.gate.outputs.ui == 'true' && needs.gate.outputs.round == '1' && needs.gate.outputs.designed != 'true' && vars.DESIGN_AGENT == 'codex' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -214,7 +214,7 @@ jobs:
         2. Codex가 Figma 화면, `design/screens/` 시안, `design/handoff/{N}.md`를 `{BR}`에 푸시하면
         3. 이 이슈에 `/계속`이라고 달아 주세요(휴대폰에서 달아도 돼요). 스펙·인수 테스트는 다시 쓰지 않고 개발부터 이어 가요.
 
-        Codex 없이 Claude가 시안을 만들게 하려면 Variables에 `DESIGN_AGENT=claude`를 넣고 `/계속` 하세요.
+        Codex 없이 Claude가 시안을 만들게 하려면 Variables의 `DESIGN_AGENT`를 지우고 `/계속` 하세요.
         EOF
         gh issue comment "$N" --body-file body.md
   dev:
@@ -385,7 +385,8 @@ jobs:
           pass)
             git show "$GITHUB_SHA:.github/scripts/next-feature.sh" > "$RUNNER_TEMP/next.sh"
             git show "$GITHUB_SHA:.github/scripts/finish-pr.sh" > "$RUNNER_TEMP/finish.sh"
-            ROUND="$R" bash "$RUNNER_TEMP/finish.sh" "$N" "$PR" "$BR" "$RUNNER_TEMP/next.sh"
+            git show "$GITHUB_SHA:.github/scripts/write-minutes.sh" > "$RUNNER_TEMP/minutes.sh"
+            ROUND="$R" MINUTES_SCRIPT="$RUNNER_TEMP/minutes.sh" bash "$RUNNER_TEMP/finish.sh" "$N" "$PR" "$BR" "$RUNNER_TEMP/next.sh"
             ;;
           retry)
             { echo "[QA 반려] ${R}차: 다음 개발 담당은 아래 문제와 검사 로그를 해결하세요."; cat "$VF"; echo; tail -n 150 checks/test-result.txt; } > verdict.md

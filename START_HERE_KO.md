@@ -116,11 +116,11 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 ### Variables (선택)
 
 - `HUMAN_APPROVAL`: `true`면 서비스 기획에서 `/승인`을 기다립니다. merge는 기준 브랜치가 `develop`이면 이 값과 관계없이 **항상 자동**(기능 PR은 QA·검사·Codex 리뷰 통과 후)이고, 기준 브랜치가 `main`일 때만 `true`면 희수의 수동 merge를 기다립니다.
-- `CODEX_REVIEW`: 미등록이면 자동 merge 전에 Codex 리뷰를 기다립니다. `off`면 Codex 리뷰 없이 QA·검사만으로 merge.
+- `CODEX_REVIEW`: 미등록(기본)이면 Codex 리뷰 없이 QA·검사 통과 후 회의록을 남기고 merge합니다. `required`면 merge 전에 Codex 리뷰를 기다립니다(Codex 환경·토큰 필요).
 - `CODEX_REVIEW_WAIT_MIN`: Codex 리뷰를 기다리는 시간(분, 기본 20). 넘기면 merge하지 않고 알립니다.
 - `MAX_FEATURES`: 미등록 또는 `0`이면 기능 수 제한 없음(기본). 숫자를 넣으면 그 개수를 넘는 기획은 잘라내지 않고 멈춥니다.
 - `MAX_ROUNDS`: 기본 3. 1차 구현을 포함한 총 회차입니다.
-- `DESIGN_AGENT`: 미등록이면 `화면` 기능은 디자인 단계에서 멈추고 Codex 디자인을 기다립니다(기본). `claude`면 Claude가 멈추지 않고 HTML 시안을 만듭니다.
+- `DESIGN_AGENT`: 미등록(기본)이면 Claude가 멈추지 않고 HTML 시안을 만듭니다. `codex`면 디자인 단계에서 멈추고 PC의 Codex 디자인을 기다립니다.
 - `USE_GPT`: `true`면 원래 분담대로 GPT를 씁니다. 이 경로는 OpenAI API 키(구독과 별도 과금)를 쓰며 ChatGPT 구독으로 전환되지 않습니다. 미등록이면 모든 역할을 Claude가 맡습니다.
 - 모델 변수는 1절 참고. 미등록이면 파일에 적힌 확정 모델 사용.
 
