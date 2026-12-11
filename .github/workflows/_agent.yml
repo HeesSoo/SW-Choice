@@ -31,7 +31,7 @@ name: _agent
         default: ''
       max_turns:
         type: string
-        default: '40'
+        default: '60'
     outputs:
       artifact:
         value: ${{ jobs.run.outputs.artifact }}
@@ -146,8 +146,7 @@ jobs:
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         allowed_bots: github-actions[bot]
         prompt: ${{ steps.prompt.outputs.text }}
-        claude_args: --model ${{ steps.model.outputs.model }} --effort ${{ steps.model.outputs.effort }} --max-turns ${{ inputs.max_turns }} --allowedTools "Read,Write,Edit,Glob,Grep,Bash(git
-          diff *),Bash(git status *),Bash(npm *),Bash(npx *),Bash(pnpm *),Bash(yarn *)"
+        claude_args: --model ${{ steps.model.outputs.model }} --effort ${{ steps.model.outputs.effort }} --max-turns ${{ inputs.max_turns }} --allowedTools "Read,Write,Edit,Glob,Grep,Bash(git diff),Bash(git diff *),Bash(git status),Bash(git status *),Bash(git log),Bash(git log *),Bash(git show *),Bash(git ls-files *),Bash(git rev-parse *),Bash(npm *),Bash(npx *),Bash(pnpm *),Bash(yarn *)"
     - name: 응답 계약 검증 · 질문 발생 시 후속 단계 중단
       env:
         MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}

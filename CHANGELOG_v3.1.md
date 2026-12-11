@@ -23,3 +23,4 @@
 - 기능 수 기본 제한(8개) 제거: `MAX_FEATURES` 미등록·0이면 제한 없음, 숫자를 넣으면 상한(초과 시 잘라내지 않고 중단).
 - 통합 요구사항을 `docs/requirements.md`로 옮겨 역할 문서에서 기준 문서로 참조.
 - Claude 단독 운영 기본값: `USE_GPT=true`가 아니면 GPT 역할(기획 초안·QA·v0.1 개발)도 Claude가 실행. 워크플로가 쓰는 codex-action은 API 키 인증 경로이고, Codex의 ChatGPT 계정 인증 CI는 공개 저장소에서 쓰지 말라는 공식 지침이 있기 때문. GPT 구독은 GitHub PR의 Codex 코드 리뷰로 활용.
+- 수정: `/승인` 재개 시 claude-finalize·plan-finish가 skipped되어 아무것도 진행되지 않던 문제(실행 조건 추가). 역할별 최대 턴 상향(검토 25→60, 확정 40→100, 스펙 20→50, 개발 60→120, 기본 40→60). 읽기 전용 git 명령 허용.

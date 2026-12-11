@@ -141,7 +141,7 @@ jobs:
       role: plan-reviewer
       mode: review
       issue: ${{ needs.gate.outputs.n }}
-      max_turns: '25'
+      max_turns: '60'
   post-review:
     needs:
     - gate
@@ -206,6 +206,8 @@ jobs:
     needs:
     - gate
     - branch
+    # /승인 재개 때는 검토 job들이 skipped라서, 조건이 없으면 이 job도 같이 skipped된다.
+    if: ${{ !cancelled() && !failure() && needs.branch.result == 'success' }}
     uses: ./.github/workflows/_agent.yml
     secrets: inherit
     permissions:
@@ -221,11 +223,12 @@ jobs:
       issue: ${{ needs.gate.outputs.n }}
       ref: auto/${{ needs.gate.outputs.n }}
       write: true
-      max_turns: '40'
+      max_turns: '100'
   plan-finish:
     needs:
     - gate
     - claude-finalize
+    if: ${{ !cancelled() && !failure() && needs.claude-finalize.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
