@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 사용법: finish-pr.sh <이슈번호> <PR번호> <브랜치> <다음기능스크립트>
 # QA를 통과한 PR을 마무리한다.
-#  - 승인 스위치(HUMAN_APPROVAL=true)가 켜져 있거나 멈춤 요청이 있으면: PR을 검토 가능 상태로 두고 희수에게 알린다.
+#  - PR이 main/master로 가고 승인 스위치(HUMAN_APPROVAL=true)가 켜져 있거나, 멈춘 이슈가 있으면: PR을 검토 가능 상태로 두고 희수에게 알린다.
+#    develop 등 다른 기준 브랜치로 가는 PR은 승인 스위치와 관계없이 자동 merge한다.
 #  - 아니면: 검사(ci.yml의 test)를 돌려 통과하고, 기능 PR이면 Codex 리뷰도 통과하면 merge하고 다음 기능을 시작한다.
 #    Codex가 고칠 점을 남기면 다음 차례 개발을 시작한다(반복 한도까지).
 # 필요한 환경 변수: GH_TOKEN, GH_REPO, HUMAN_APPROVAL
@@ -89,7 +90,12 @@ if ! gh run watch "$RID" --exit-status --interval 20 >/dev/null; then
 fi
 
 PAUSED=$(gh issue list --label needs-pm --state open --json number -q 'length')
-if [ "${HUMAN_APPROVAL:-false}" = "true" ] || [ "$PAUSED" != 0 ]; then
+# 승인 스위치는 배포 브랜치(main/master)로 merge할 때만 사람을 기다린다. develop 같은 기준 브랜치는 항상 자동 merge.
+TARGET=$(gh pr view "$PR" --json baseRefName -q .baseRefName)
+MANUAL=false
+if [ "${HUMAN_APPROVAL:-false}" = "true" ] && { [ "$TARGET" = main ] || [ "$TARGET" = master ]; }; then MANUAL=true; fi
+echo "merge 대상: $TARGET · 사람 merge 대기: $MANUAL · 멈춘 이슈: $PAUSED"
+if [ "$MANUAL" = "true" ] || [ "$PAUSED" != 0 ]; then
   gh pr edit "$PR" --add-label ready-to-merge
   request_codex_review
   gh issue comment "$N" --body "QA와 검사를 통과했어요. PR #$PR 에 Codex(GPT) 리뷰를 요청했으니 리뷰를 확인하고 merge해 주시면 다음 기능으로 넘어가요. 리뷰가 달리지 않으면 PR에 \`@codex review\`라고 직접 달아 주세요. 리뷰 내용을 반영하려면 merge하지 말고 이 이슈에 \`/계속\`이라고 달아 주세요."

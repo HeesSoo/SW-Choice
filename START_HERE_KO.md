@@ -115,7 +115,7 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 
 ### Variables (선택)
 
-- `HUMAN_APPROVAL`: `false` 또는 미등록이면 자동 진행·merge(기능 PR은 Codex 리뷰 통과 후). `true`면 기획 승인과 수동 merge 대기 — 기능마다 사람이 merge해야 하므로 완전 자동이 아닙니다.
+- `HUMAN_APPROVAL`: `true`면 서비스 기획에서 `/승인`을 기다립니다. merge는 기준 브랜치가 `develop`이면 이 값과 관계없이 **항상 자동**(기능 PR은 QA·검사·Codex 리뷰 통과 후)이고, 기준 브랜치가 `main`일 때만 `true`면 희수의 수동 merge를 기다립니다.
 - `CODEX_REVIEW`: 미등록이면 자동 merge 전에 Codex 리뷰를 기다립니다. `off`면 Codex 리뷰 없이 QA·검사만으로 merge.
 - `CODEX_REVIEW_WAIT_MIN`: Codex 리뷰를 기다리는 시간(분, 기본 20). 넘기면 merge하지 않고 알립니다.
 - `MAX_FEATURES`: 미등록 또는 `0`이면 기능 수 제한 없음(기본). 숫자를 넣으면 그 개수를 넘는 기획은 잘라내지 않고 멈춥니다.
@@ -132,7 +132,7 @@ Actions 파이프라인 안에서는 GPT를 구독으로 실행할 수 없습니
 1. ChatGPT의 Codex에서 GitHub를 연결하고 이 저장소를 추가합니다.
 2. https://chatgpt.com/settings/code-review 에서 이 저장소의 코드 리뷰를 켜고 자동 리뷰를 All PRs로 설정합니다.
 3. **Codex 클라우드 환경을 만듭니다**: https://chatgpt.com/codex/cloud/settings/environments 에서 SW-Choice 환경 생성. 없으면 `@codex review`에 "create an environment for this repo"라고만 답하고 리뷰하지 않습니다.
-4. `HUMAN_APPROVAL=false`(완전 자동)면 파이프라인이 Codex 리뷰를 요청하고 기다렸다가, 지적이 없으면 merge하고 지적(줄별 코멘트·P0/P1)이 있으면 Claude가 다음 차례에 고칩니다. `true`면 리뷰 요청만 하고 희수가 merge합니다.
+4. 기준 브랜치가 `develop`이면(또는 `HUMAN_APPROVAL`이 꺼져 있으면) 파이프라인이 Codex 리뷰를 요청하고 기다렸다가, 지적이 없으면 merge하고 지적(줄별 코멘트·P0/P1)이 있으면 Claude가 다음 차례에 고칩니다. 기준 브랜치가 `main`이고 `HUMAN_APPROVAL=true`면 리뷰 요청만 하고 희수가 merge합니다.
 5. 파이프라인이 QA·검사를 통과한 PR을 merge 대기로 둘 때 `@codex review` 댓글을 자동으로 답니다(`CODEX_REVIEW_TOKEN` 참고). 리뷰가 안 달리면 직접 답니다. 자동 리뷰(All PRs)도 켜 두면 리뷰가 두 번 달릴 수 있으니, 그러면 한쪽을 끕니다. 리뷰 기준은 `AGENTS.md`의 Code Review Rules입니다.
 
 확인 필요: 봇이 초안(draft)으로 만든 PR에도 자동 리뷰가 붙는지는 문서에 없어 첫 PR에서 확인합니다.
@@ -173,7 +173,7 @@ Claude 실행은 GitHub 서버, Codex 리뷰는 OpenAI 서버에서 돌기 때�
 | 새 기능 요청 | 이슈 작성 → `auto` 라벨(서비스 단위면 `서비스`도) |
 | 기획 확인 | 이슈 댓글 `/승인` 또는 `/다시 (고칠 점)` |
 | 화면 디자인 | 이 단계만 PC의 Codex로(위 절). 푸시 후 휴대폰에서 `/계속` |
-| 리뷰·merge | `HUMAN_APPROVAL=false`면 할 일 없음: Codex 리뷰 요청·반영·merge·다음 기능까지 자동. `true`면 PR에서 Codex 리뷰를 보고 직접 merge |
+| 리뷰·merge | 기준 브랜치가 `develop`이면 할 일 없음: Codex 리뷰 요청·반영·develop merge·다음 기능까지 자동. 배포는 희수가 `develop` → `main` PR로 |
 | 리뷰 직접 반영 | (`true`일 때) merge하지 말고 **기능 이슈**에 `/계속` → Claude가 PR의 희수·Codex 코드 리뷰를 읽고 다시 개발·QA |
 | 멈췄을 때 | 실제 오류·질문·Codex 무응답일 때만 이슈에 안내가 달립니다. 해결 후 `/계속` |
 | 멈추기 | 기능 이슈에 `/멈춤` |
