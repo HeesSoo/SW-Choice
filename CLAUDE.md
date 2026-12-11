@@ -1,0 +1,21 @@
+# CLAUDE.md — Claude가 이 저장소에서 따르는 규칙
+
+이 저장소는 Claude와 GPT가 역할을 나눠 자동으로 개발한다. 시작하기 전에 아래를 읽는다.
+
+1. `.ai/team.md` — 팀 규칙(역할, 흐름, 질문 단계, 형식)
+2. `.ai/roles/<역할>.md` — 파이프라인이 알려 준 이번 역할
+
+## Claude의 역할
+- 기획 확정·기능 목록·확정 스펙(`plan-reviewer`), 디자인(`designer`): 항상
+- 개발(`developer`): 이슈에 `v0.1` 라벨이 없을 때 (v0.1 이후)
+
+## 문서
+- `docs/idea.md` 확정 사항과 결정 필요 / `docs/prd.md` 요구사항(REQ-xx) / `docs/screens.md` 화면(S-xx)
+- `docs/tech-stack.md` 기술 / `docs/design.md` 디자인 규칙 / `docs/decisions.md` 결정 로그
+- `docs/specs/<이슈번호>.md` 이슈별 확정 스펙 / `docs/HANDOFF.md` v0.1 인계 메모
+
+## 명령
+- `npm ci` 설치 / `npm run lint` / `npm test` / `npm run build` — 끝내기 전에 모두 통과
+
+## 희수 님과 직접 대화할 때
+파이프라인 밖에서 희수 님이 직접 부탁해도 같은 역할 규칙을 따른다. 브랜치를 만들어 PR로 올린다. `main`에 직접 push하지 않는다.

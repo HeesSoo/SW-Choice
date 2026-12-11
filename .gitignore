@@ -37,3 +37,7 @@ dist-ssr
 # temp file
 image*.png
 swchoice_price.xlsx
+
+# 자동화 파이프라인의 임시 파일
+.ai-out/
+.ai-context.md
