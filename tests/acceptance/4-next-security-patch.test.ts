@@ -16,14 +16,16 @@ const readJson = <T>(file: string): T => JSON.parse(readFileSync(join(root, file
 const pkg = readJson<PackageJson>("package.json");
 const lock = readJson<PackageLock>("package-lock.json");
 
-// 기준 커밋(main 분기 시점 5adc282, 스펙 결정 5)의 값
+// 기준 커밋(main 분기 시점 5adc282, 스펙 결정 5)의 값.
+// mongodb·zod·vitest는 #5(같은 메이저 보안 패치)가 올리므로 여기서 비교하지 않는다. #5 인수 테스트가 확인한다.
+const PATCHED_BY_5 = ["mongodb", "zod", "vitest"];
+const without5 = (deps: DepMap = {}): DepMap =>
+  Object.fromEntries(Object.entries(deps).filter(([name]) => !PATCHED_BY_5.includes(name)));
 const BASE_DEPENDENCIES_WITHOUT_NEXT: DepMap = {
   jose: "^6.2.10",
-  mongodb: "^7.6.0",
   react: "^19.2.8",
   "react-dom": "^19.2.8",
   "server-only": "^0.0.1",
-  zod: "^4.4.3",
 };
 const BASE_DEV_DEPENDENCIES: DepMap = {
   "@tailwindcss/postcss": "^4.1.17",
@@ -33,7 +35,6 @@ const BASE_DEV_DEPENDENCIES: DepMap = {
   postcss: "^8.5.6",
   tailwindcss: "^4.1.17",
   typescript: "~5.9.3",
-  vitest: "^4.1.11",
 };
 const BASE_SCRIPTS: DepMap = {
   dev: "next dev",
@@ -45,9 +46,6 @@ const BASE_SCRIPTS: DepMap = {
   "db:indexes:production": "node --env-file=.env.local scripts/create-indexes.mjs production",
 };
 const BASE_LOCKED_VERSIONS: DepMap = {
-  mongodb: "7.7.0",
-  zod: "4.6.5",
-  vitest: "4.1.11",
   react: "19.3.0",
   "react-dom": "19.3.0",
   jose: "6.2.12",
@@ -158,11 +156,11 @@ describe("#4 완료 조건 5: package.json에서 next 외 직접 의존성이 �
 
   it("REQ-01 next를 뺀 dependencies가 기준 커밋과 같다(추가·삭제·범위 변경 없음)", () => {
     const { next: _next, ...rest } = pkg.dependencies ?? {};
-    expect(rest).toEqual(BASE_DEPENDENCIES_WITHOUT_NEXT);
+    expect(without5(rest)).toEqual(BASE_DEPENDENCIES_WITHOUT_NEXT);
   });
 
   it("REQ-01 devDependencies가 기준 커밋과 같다(추가·삭제·범위 변경 없음)", () => {
-    expect(pkg.devDependencies).toEqual(BASE_DEV_DEPENDENCIES);
+    expect(without5(pkg.devDependencies)).toEqual(BASE_DEV_DEPENDENCIES);
   });
 
   it("REQ-01 package.json에 overrides·resolutions 키가 없다", () => {
