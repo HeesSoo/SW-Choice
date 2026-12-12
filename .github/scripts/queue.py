@@ -2,7 +2,7 @@
 """Single serialized scheduler. GitHub labels are durable reservations, not model memory."""
 import json,os,re,subprocess,sys
 R=os.environ['GH_REPO']
-BASE=os.environ.get('BASE_BRANCH') or 'main'  # 기준 브랜치(저장소 기본 브랜치)
+BASE=os.environ.get('BASE_BRANCH') or 'main'  # 기준 브랜치(워크플로가 넘김: Variables BASE_BRANCH, 비우면 develop)
 def gh(*args): return subprocess.check_output(['gh',*args],text=True).strip()
 def api(path): return json.loads(gh('api',path))
 def issues():

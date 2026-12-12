@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: false
 env:
   MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
-  # 기준 브랜치 = 저장소 기본 브랜치(develop 권장). 기능 PR은 여기로 merge된다.
-  BASE_BRANCH: ${{ github.event.repository.default_branch }}
+  # 기준 브랜치 = 기능 PR이 merge되는 곳. Variables BASE_BRANCH로 바꿀 수 있고 비우면 develop. 저장소 기본 브랜치(main)는 배포용.
+  BASE_BRANCH: ${{ vars.BASE_BRANCH || 'develop' }}
 jobs:
   gate:
     runs-on: ubuntu-latest

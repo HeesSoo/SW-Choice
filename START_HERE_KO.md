@@ -37,7 +37,7 @@ SW-Choice 실제 소스, package.json, GitHub 설정은 제공되지 않아 확�
 ### 처음 한 번 할 일
 
 1. 이번 변경을 `develop`에 올립니다(희수가 커밋·푸시).
-2. GitHub → Settings → General → **Default branch를 `develop`으로** 바꿉니다. 클라우드 세션은 보통 기본 브랜치에서 시작합니다. `main`으로 두면 `.claude/` 팀 설정이 없는 상태로 시작할 수 있습니다(`develop`이 `main`에 merge되기 전까지).
+2. GitHub 기본 브랜치(Default branch)는 **`main`(운영)으로 둡니다.** `develop`은 테스트용이고, 희수가 `develop`에서 확인한 뒤 `main`으로 merge합니다. 클라우드 세션은 보통 기본 브랜치(`main`)에서 시작하므로, 팀 설정(`.claude/`)을 바꾼 뒤에는 `develop` → `main` merge까지 해야 세션에 반영됩니다. 급하면 세션을 열 때 "develop 브랜치에서 시작해"라고 말하세요.
 3. Settings → Branches(또는 Rules) → `main` 보호 규칙: PR 필수, 승인 1명(희수). `develop` 보호 규칙: PR 필수, 필수 검사 `test`, 승인 필요 없음(팀장이 자동 merge하므로).
 4. claude.ai → 설정 → 커넥터에서 **GitHub**과 **Figma**가 연결돼 있는지 확인합니다(PC에는 `gh`가 없어 팀장이 GitHub 커넥터로 이슈·PR·merge를 합니다. 클라우드 세션은 커넥터가 없으면 `gh api`를 씁니다).
 5. Figma 파일은 Starter 요금제라 페이지가 3개까지입니다. 지금 3개를 다 쓰고 있으니 페이지를 새로 만들지 마세요(에이전트 규칙에도 적어 두었습니다).
@@ -58,7 +58,7 @@ SW-Choice 실제 소스, package.json, GitHub 설정은 제공되지 않아 확�
 
 처음 한 번 (claude.ai/code → 환경 설정):
 
-1. **기본 브랜치를 `develop`으로** 바꿉니다(위 2번). 클라우드 세션과 루틴은 기본 브랜치에서 시작하는데, 지금 기본 브랜치 `main`의 `.claude/`는 옛 설정입니다. 바꾸기 전에는 세션을 열 때 "develop 브랜치에서 시작해"라고 말하세요.
+1. 기본 브랜치는 `main` 그대로 둡니다(위 2번). 클라우드 세션과 루틴은 `main`에서 시작하고, 세션 시작 훅이 "이슈 브랜치는 `origin/develop`에서 딴다"고 알려 줍니다. `main`의 `.claude/`가 `develop`보다 오래됐으면 세션을 열 때 "develop 브랜치에서 시작해"라고 말하세요.
 2. 환경(Environment)을 하나 만들고 이름을 `SW-Choice`로 합니다.
    - 네트워크: **Limited + 패키지 매니저 허용**(기본값)이면 충분합니다. GitHub은 별도 프록시로 연결됩니다.
    - 설정 스크립트(Setup script): 비워 둬도 됩니다. 세션이 시작될 때 팀 훅(`.claude/hooks/session-start.mjs`)이 `node_modules`가 없으면 `npm ci`를 실행합니다(세션마다 1~2분). 설정 스크립트는 저장소를 받기 전에 도는 경우가 있어, 저장소 폴더 위치를 확인하기 전에는 `npm ci`를 넣지 않았습니다.
@@ -184,9 +184,9 @@ ChatGPT 구독과 OpenAI API 요금은 별도이며, 자동화가 실행될 때 
 
 ### 권한과 브랜치
 
-**기준 브랜치는 `develop`** (권장): 자동화는 저장소의 **기본 브랜치**로 기능 PR을 merge합니다. `main`은 배포용으로 두고, 희수가 확인한 뒤 `develop` → `main` PR로 올립니다.
+**기준 브랜치는 `develop`**: 자동화는 기능 PR을 `develop`으로 merge합니다(Variables `BASE_BRANCH`로 바꿀 수 있고, 비우면 `develop`). 저장소 기본 브랜치는 `main`(운영)으로 두고, 희수가 `develop`에서 확인한 뒤 `develop` → `main` PR로 올립니다.
 1. `main`에서 `develop` 브랜치를 만들어 푸시합니다(`git switch -c develop && git push -u origin develop`).
-2. Settings → General → Default branch를 **develop**으로 바꿉니다. 이슈 댓글·대기열 같은 이벤트 워크플로도 기본 브랜치의 파일로 실행되므로, 이후 자동화 설정(`.github/`, `.ai/`) 변경은 `develop`에 반영합니다.
+2. 기본 브랜치는 `main` 그대로 둡니다. 다만 이슈 라벨·댓글·대기열 같은 이벤트 워크플로는 **`main`에 있는 워크플로 파일**로 실행됩니다. 그래서 자동화 설정(`.github/`, `.ai/`) 변경은 `develop`에 merge한 뒤 `main`까지 올려야 이벤트 실행에 반영됩니다. 작업 실행(build)과 대기열 스크립트는 `develop`의 파일을 씁니다.
 3. Settings → Branches에서 `develop`에도 보호 규칙을 겁니다(PR 경유, 필수 검사 `test`, 자동 merge를 쓰려면 사람 승인 필수는 끔). `main`은 사람 승인 필수로 더 엄격하게 둬도 됩니다.
 4. Vercel 등 배포가 `main`에 연결돼 있으면 기능 merge는 운영 배포를 일으키지 않고, `develop`은 미리보기 배포만 됩니다.
 5. 릴리스: GitHub에서 `develop` → `main` PR을 만들어 검사 통과 후 merge합니다. 자동화 설정이 바뀐 릴리스면 `harness` 라벨을 붙입니다.
