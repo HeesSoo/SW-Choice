@@ -392,8 +392,9 @@ describe("#22 색 값 직접 사용 금지(REQ-12, S-01~S-10)", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("REQ-12 S-04 FeedRows 색상 칩 대체값이 var(--disabledBg)이고 variant.colorCode 우선 동작을 유지한다", () => {
-    const src = read("components/common/FeedRows.tsx");
+  it("REQ-12 S-04 재고 색상 칩 대체값이 var(--disabledBg)이고 variant.colorCode 우선 동작을 유지한다", () => {
+    // #29에서 재고 행이 components/inventory/InventoryRows.tsx로 옮겨졌다.
+    const src = read("components/inventory/InventoryRows.tsx");
     expect(src).toMatch(/backgroundColor:\s*variant\.colorCode\s*\?\?\s*["'`]var\(--disabledBg\)["'`]/);
     expect(src).not.toContain("#d1d5db");
   });
