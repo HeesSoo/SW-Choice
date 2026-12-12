@@ -25,6 +25,12 @@ def main():
             issue=api(f'repos/{R}/issues/{match.group(1)}')
             # PR 댓글로 깨어난 실행은 이슈 상태를 바꾸지 않는다(gh issue edit은 PR에 쓸 수 없다).
             if 'pull_request' in issue: issue=None
+            # 기능 이슈의 라벨·댓글 이벤트로 생긴 plan 실행은 할 일이 없다(gate가 auto 라벨 추가만 받는다).
+            # 동시 실행 제한(ai-pipeline)으로 대기 중 취소돼도 잃는 일이 없고, 그 이슈의 '진행중' 예약도 그대로 둬야 한다.
+            # 이슈를 대기열에 넣을 때는 auto와 대기 라벨을 함께 붙이면 이 실행이 취소돼도 순서가 유지된다.
+            elif (match.group(0).startswith('plan') and finished.get('conclusion')=='cancelled'
+                  and '서비스' not in labels(issue)):
+                issue=None
         if issue:
             n=match.group(1)
             if '진행중' in labels(issue): edit(n,'--remove-label','진행중')
