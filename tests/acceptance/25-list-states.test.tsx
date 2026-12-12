@@ -176,3 +176,12 @@ describe("9 목록 loading.tsx (REQ-09)", () => {
     });
   }
 });
+
+describe("10 금액 형식 (REQ-12, docs/design.md 표 규칙)", () => {
+  it("천 단위 쉼표 + 원", async () => {
+    const { formatKRW } = await import("@/lib/utils/format");
+    expect(formatKRW(3000)).toBe("3,000원");
+    expect(formatKRW(1250000)).toBe("1,250,000원");
+    expect(formatKRW(0)).toBe("0원");
+  });
+});
