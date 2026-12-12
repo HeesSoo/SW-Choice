@@ -5,6 +5,7 @@ import { saveTransactionAction } from "@/app/actions/transactions";
 import { CalendarInput } from "@/components/common/CalendarInput";
 import { Combobox } from "@/components/common/Combobox";
 import { SubmitButton } from "@/components/common/SubmitButton";
+import { seoulDateValue } from "@/lib/utils/date";
 import type { ProductDTO, TransactionDTO } from "@/types/domain";
 
 export function TransactionForm({ kind, products, transaction }: { kind: "purchase" | "sale"; products: ProductDTO[]; transaction?: TransactionDTO }) {
@@ -14,7 +15,7 @@ export function TransactionForm({ kind, products, transaction }: { kind: "purcha
   const [variantId, setVariantId] = useState(transaction?.productVariantId ?? "");
   const product = useMemo(() => products.find((item) => item.id === productId), [products, productId]);
   const [unitAmount, setUnitAmount] = useState(transaction?.unitAmount ?? (kind === "sale" ? product?.defaultSalePrice : product?.purchaseCost) ?? 0);
-  const date = transaction?.date.slice(0, 10) ?? new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const date = transaction ? seoulDateValue(transaction.date) : seoulDateValue();
   const selectProduct = (id: string) => {
     const selected = products.find((item) => item.id === id);
     setProductId(id);
