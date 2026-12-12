@@ -1,10 +1,24 @@
-import Link from "next/link";
+import { DashboardView, type DashboardData } from "@/components/dashboard/DashboardView";
 import { getProducts } from "@/lib/dal/catalog";
 import { listTransactions } from "@/lib/dal/transactions";
-import { formatKRW, formatDate } from "@/lib/utils/format";
+
+// 숫자 계산은 기존 그대로 둔다(서울 월·정상 거래만·DB 집계 전환은 #10).
 export default async function DashboardPage() {
-  const [products, purchases, sales] = await Promise.all([getProducts(), listTransactions("purchase"), listTransactions("sale")]); const variants = products.flatMap((p) => p.variants); const activeVariants = variants.filter((v) => v.isActive); const now = new Date(); const month = (d: string) => { const x = new Date(d); return x.getUTCFullYear() === now.getUTCFullYear() && x.getUTCMonth() === now.getUTCMonth(); }; const active = (t: { status: string }) => t.status === "ACTIVE";
-  const cards = [["활성 제품", products.filter((p) => p.isActive).length], ["활성 색상", activeVariants.length], ["전체 재고", products.reduce((n, p) => n + (p.totalStock ?? 0), 0)], ["부족 색상", activeVariants.filter((v) => (v.stock ?? 0) > 0 && (v.stock ?? 0) <= v.lowStockThreshold).length], ["품절 색상", activeVariants.filter((v) => (v.stock ?? 0) === 0).length], ["이번 달 매입", formatKRW(purchases.filter((t) => month(t.date) && active(t)).reduce((n, t) => n + t.totalAmount, 0))], ["이번 달 매출", formatKRW(sales.filter((t) => month(t.date) && active(t)).reduce((n, t) => n + t.totalAmount, 0))]];
-  return <><div className="page-title"><div><h1>대시보드</h1><p>재고와 거래 현황을 한눈에 확인하세요.</p></div></div><div className="stats">{cards.map(([label, value]) => <div className="stat" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><div className="two-columns"><Recent title="최근 매입" href="/purchases" rows={purchases.slice(0, 5)}/><Recent title="최근 매출" href="/sales" rows={sales.slice(0, 5)}/></div><div className="actions"><Link className="button" href="/inventory?stock=low">부족 재고 보기</Link><Link className="button" href="/inventory?stock=out">품절 보기</Link></div></>;
+  const [products, purchases, sales] = await Promise.all([getProducts(), listTransactions("purchase"), listTransactions("sale")]);
+  const activeVariants = products.flatMap((p) => p.variants).filter((v) => v.isActive);
+  const now = new Date();
+  const month = (d: string) => { const x = new Date(d); return x.getUTCFullYear() === now.getUTCFullYear() && x.getUTCMonth() === now.getUTCMonth(); };
+  const active = (t: { status: string }) => t.status === "ACTIVE";
+  const data: DashboardData = {
+    activeProducts: products.filter((p) => p.isActive).length,
+    activeVariants: activeVariants.length,
+    totalStock: products.reduce((n, p) => n + (p.totalStock ?? 0), 0),
+    lowStock: activeVariants.filter((v) => (v.stock ?? 0) > 0 && (v.stock ?? 0) <= v.lowStockThreshold).length,
+    outOfStock: activeVariants.filter((v) => (v.stock ?? 0) === 0).length,
+    monthPurchase: purchases.filter((t) => month(t.date) && active(t)).reduce((n, t) => n + t.totalAmount, 0),
+    monthSale: sales.filter((t) => month(t.date) && active(t)).reduce((n, t) => n + t.totalAmount, 0),
+    recentPurchases: purchases.slice(0, 5),
+    recentSales: sales.slice(0, 5),
+  };
+  return <DashboardView data={data} now={now}/>;
 }
-function Recent({ title, href, rows }: { title: string; href: string; rows: Awaited<ReturnType<typeof listTransactions>> }) { return <section className="panel"><div className="section-title"><h2>{title}</h2><Link href={href}>전체 보기</Link></div>{rows.length ? <ul className="recent">{rows.map((t) => <li key={t.id}><span>{formatDate(t.date)} · {t.productSnapshot.name} / {t.variantSnapshot.colorName}</span><strong>{formatKRW(t.totalAmount)}</strong></li>)}</ul> : <p className="muted">거래가 없습니다.</p>}</section>; }
