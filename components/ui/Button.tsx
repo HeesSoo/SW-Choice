@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
 import { Spinner } from "./Spinner";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
@@ -10,7 +10,7 @@ export function buttonClass({ variant = "primary", size = "L", block = false }: 
   return ["btn", `btn-${variant}`, size === "M" && "btn-m", block && "btn-block", extra].filter(Boolean).join(" ");
 }
 
-type ButtonProps = Look & ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean };
+type ButtonProps = Look & ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; ref?: Ref<HTMLButtonElement> };
 
 /** Figma Button(20:179). Disabled는 회색, Danger는 비활성화·거래 취소에만. loading이면 막고 스피너. */
 export function Button({ variant, size, icon, block, loading = false, disabled, className, type = "button", children, ...rest }: ButtonProps) {
