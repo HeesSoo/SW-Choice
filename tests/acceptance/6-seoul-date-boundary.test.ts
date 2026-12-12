@@ -248,7 +248,8 @@ describe("REQ-07 수정 폼 거래일 기본값 seoulDateValue", () => {
   });
 
   it("REQ-07 TransactionForm은 date.slice(0, 10) 없이 거래일 기본값에 seoulDateValue(transaction.date)를 쓴다(소스 정적 확인)", () => {
-    const form = source("components/transactions/TransactionForm.tsx");
+    // #33: 폼 값 변환이 lib/transactions/form.ts로 옮겨 가서 두 파일을 함께 본다.
+    const form = source("components/transactions/TransactionForm.tsx") + source("lib/transactions/form.ts");
     expect(form).not.toContain("date.slice(0, 10)");
     expect(form).toMatch(/import\s*\{[^}]*\bseoulDateValue\b[^}]*\}\s*from\s*["']@\/lib\/utils\/date["']/);
     expect(form).toMatch(/seoulDateValue\(\s*transaction\s*(\?\.|\.)\s*date\s*\)/);
