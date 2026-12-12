@@ -114,7 +114,7 @@ export function ProductForm({ product }: { product?: ProductDTO }) {
       onField={(key, value) => setValues(current => ({ ...current, [key]: value }))}
       onVariant={(index, patch) => setVariants(rows => rows.map((row, at) => (at === index ? { ...row, ...patch } : row)))}
       onAddVariant={() => setVariants(rows => [...rows, blankVariant()])}
-      onRemoveVariant={index => setVariants(rows => rows.filter((row, at) => at !== index || Boolean(row.id)))}
+      onRemoveVariant={index => { setClientErrors(null); setVariants(rows => rows.filter((row, at) => at !== index || Boolean(row.id))); }}
       onLeave={leave} />
     <ConfirmDialog open={leaving} title={PRODUCT_FORM_TEXT.leaveTitle} description={PRODUCT_FORM_TEXT.leaveBody} confirmLabel="목록으로" cancelLabel="계속 입력" tone="primary" onCancel={() => setLeaving(false)} onConfirm={() => router.push("/products")} />
   </form>;
