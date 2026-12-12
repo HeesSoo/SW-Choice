@@ -21,6 +21,7 @@ export function deactivatedHref(pathname: string, search: string, name: string) 
 export function DeactivateProduct({ product }: { product: ProductDTO }) {
   const router = useRouter();
   const action = async (formData: FormData) => {
+    formData.set("from", window.location.search);
     await deactivateProductAction(formData);
     router.replace(deactivatedHref(window.location.pathname, window.location.search, product.name), { scroll: false });
   };

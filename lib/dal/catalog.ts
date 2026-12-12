@@ -10,14 +10,14 @@ type VariantDoc = Omit<VariantDTO, "id" | "productId" | "stock"> & { _id: Object
 export function validId(id: string) { return ObjectId.isValid(id) && new ObjectId(id).toHexString() === id.toLowerCase(); }
 export function oid(id: string) { if (!validId(id)) throw new Error("올바르지 않은 ID입니다."); return new ObjectId(id); }
 
-export async function stockForVariant(variantId: ObjectId, excludeSaleId?: ObjectId) {
+export async function stockForVariant(variantId: ObjectId, excludeSaleId?: ObjectId, session?: ClientSession) {
   const db = await getDb();
-  const variant = await db.collection<VariantDoc>("productVariants").findOne({ _id: variantId });
+  const variant = await db.collection<VariantDoc>("productVariants").findOne({ _id: variantId }, { session });
   if (!variant) throw new Error("색상 옵션을 찾을 수 없습니다.");
   const base = { ...registeredTransactionMatch(), productVariantId: variantId, status: "ACTIVE" };
   const [purchases, sales] = await Promise.all([
-    db.collection("purchases").aggregate<{ total: number }>([{ $match: base }, { $group: { _id: null, total: { $sum: "$quantity" } } }]).next(),
-    db.collection("sales").aggregate<{ total: number }>([{ $match: { ...base, ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}) } }, { $group: { _id: null, total: { $sum: "$quantity" } } }]).next(),
+    db.collection("purchases").aggregate<{ total: number }>([{ $match: base }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next(),
+    db.collection("sales").aggregate<{ total: number }>([{ $match: { ...base, ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}) } }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next(),
   ]);
   return variant.openingStock + (purchases?.total ?? 0) - (sales?.total ?? 0);
 }

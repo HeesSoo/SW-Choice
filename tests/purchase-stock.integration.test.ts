@@ -77,6 +77,11 @@ describe.skipIf(process.env.SWCHOICE_STOCK_CHECK !== "1")("개발 DB 매입 재�
     expect(list.items.find(t => t.id === legacy.insertedId.toHexString())?.inputType).toBe("PRODUCT");
     const secondSale = await saveTransaction("sale", { ...input, quantity: 3 });
     await expect(cancelTransaction("purchase", legacy.insertedId.toHexString())).rejects.toThrow("음수");
+    // #8: 재고 4(7 − 3)에서 그 매입을 1로 줄이거나 직접 입력으로 바꾸면 거부되고, 재고·거래는 그대로다
+    await expect(saveTransaction("purchase", { ...input, quantity: 1 }, legacy.insertedId.toHexString())).rejects.toThrow("저장할 수 없습니다");
+    await expect(saveTransaction("purchase", { ...input, inputType: "MANUAL", productId: null, productVariantId: null, quantity: 7 }, legacy.insertedId.toHexString())).rejects.toThrow("저장할 수 없습니다");
+    expect((await transactionalDb.collection("purchases").findOne({ _id: legacy.insertedId }))?.quantity).toBe(7);
+    await check(4);
     await cancelTransaction("sale", secondSale);
     await cancelTransaction("purchase", legacy.insertedId.toHexString());
     await check(0);

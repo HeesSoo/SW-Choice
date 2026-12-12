@@ -111,7 +111,8 @@ describe("#7 비활성화와 기존 데이터 — REQ-04", () => {
     expect(fn).not.toMatch(/Promise\.all/);
     expect(fn).toMatch(/제품을 찾을 수 없습니다\./);
     const action = read("app/actions/products.ts");
-    expect(action).toMatch(/redirect\(`\/products\?error=\$\{encodeURIComponent\(/);
+    // #8부터 거부 주소는 rejectedHref("/products", 검색 조건, 메시지) → /products?…&error=
+    expect(action).toMatch(/redirect\(rejectedHref\("\/products", /);
     const html = renderToStaticMarkup(<ProductsNotice query={{ error: "제품을 찾을 수 없습니다." }} />);
     expect(html).toContain("제품을 비활성화하지 못했어요");
     expect(html).toContain("제품을 찾을 수 없습니다. 목록은 바뀌지 않았습니다.");
