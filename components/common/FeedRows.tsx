@@ -1,16 +1,100 @@
 "use client";
-import Link from "next/link";
-import { deactivateProductAction } from "@/app/actions/products";
+import { useRouter } from "next/navigation";
 import { cancelTransactionAction } from "@/app/actions/transactions";
 import { ConfirmSubmit } from "@/components/common/ConfirmSubmit";
-import { formatDate, formatKRW } from "@/lib/utils/format";
-import type { ProductDTO, TransactionDTO } from "@/types/domain";
-function Actions({ root, kind, id }: { root: string; kind: "sale" | "purchase"; id: string }) { return <div className="row-actions"><Link href={`/${root}/${id}/edit`}>수정</Link><form action={cancelTransactionAction}><input type="hidden" name="id" value={id}/><input type="hidden" name="kind" value={kind}/><ConfirmSubmit message="이 거래를 취소하시겠습니까? 취소한 거래는 다시 활성화할 수 없습니다.">취소</ConfirmSubmit></form></div>; }
-export function ProductRows({ items }: { items: ProductDTO[] }) { return <div className="table-wrap"><table><thead><tr><th>제품</th><th>브랜드 / 규격</th><th>색상</th><th>전체 재고</th><th>본사/내 원가</th><th>판매가</th><th>상태</th><th>관리</th></tr></thead><tbody>{items.map((product) => <tr key={product.id}><td><strong>{product.name}</strong></td><td>{product.brand}<small>{product.specification}</small></td><td className="numeric">{product.variants.length}</td><td className="numeric">{product.totalStock}개</td><td className="numeric">{formatKRW(product.headOfficeCost)}<small>{formatKRW(product.purchaseCost)}</small></td><td className="numeric">{formatKRW(product.defaultSalePrice)}</td><td className="center"><span className={`badge ${product.isActive ? "ok" : "off"}`}>{product.isActive ? "활성" : "비활성"}</span></td><td className="center"><div className="row-actions"><Link href={`/products/${product.id}/edit`}>수정</Link>{product.isActive && <form action={deactivateProductAction}><input name="id" type="hidden" value={product.id}/><button className="danger-text">비활성화</button></form>}</div></td></tr>)}</tbody></table></div>; }
-export function InventoryRows({ items }: { items: ProductDTO[] }) { return <div className="inventory-grid">{items.map((product) => <article className="panel inventory-card" key={product.id}><div className="section-title"><div><h2>{product.name}</h2><p>{product.brand} · {product.specification}</p></div><strong className="total-stock">전체 {product.totalStock}개</strong></div><div className="variant-stock">{product.variants.map((variant) => { const stock = variant.stock ?? 0; const status = stock === 0 ? "품절" : stock <= variant.lowStockThreshold ? "부족" : "정상"; return <div key={variant.id}><span className="color-chip" style={{ backgroundColor: variant.colorCode ?? "#d1d5db" }}/><span>{variant.colorName}{!variant.isActive && " (비활성)"}</span><strong>{stock}개</strong><span className={`badge ${status === "정상" ? "ok" : status === "부족" ? "warn" : "bad"}`}>{status}</span></div>; })}</div></article>)}</div>; }
-export function TransactionRows({ items, kind }: { items: TransactionDTO[]; kind: "sale" | "purchase" }) {
- const root = kind === "sale" ? "sales" : "purchases";
- return <><div className="table-wrap desktop-only"><table><thead><tr><th>거래일</th><th>제품</th><th>브랜드/규격</th><th>색상</th><th>수량</th><th>단가</th><th>합계</th><th>{kind === "sale" ? "고객" : "매입처"}</th><th>유형/상태</th><th></th></tr></thead><tbody>{items.map((transaction) => <tr key={transaction.id} className={transaction.status === "CANCELED" ? "canceled" : ""}><td className="numeric">{formatDate(transaction.date)}</td><td>{transaction.productSnapshot.name}</td><td>{transaction.productSnapshot.brand}<small>{transaction.productSnapshot.specification}</small></td><td>{transaction.variantSnapshot.colorName}</td><td className="numeric">{transaction.quantity}</td><td className="numeric">{formatKRW(transaction.unitAmount)}</td><td className="numeric">{formatKRW(transaction.totalAmount)}</td><td>{transaction.partyName}</td><td className="center"><span className="badge">{transaction.inputType === "PRODUCT" ? "등록" : "직접"}</span> <span className={`badge ${transaction.status === "ACTIVE" ? "ok" : "off"}`}>{transaction.status === "ACTIVE" ? "정상" : "취소"}</span></td><td className="center">{transaction.status === "ACTIVE" && <Actions root={root} kind={kind} id={transaction.id}/>}</td></tr>)}</tbody></table></div>
-    <div className="transaction-cards">{items.map((transaction) => <article className={`panel ${transaction.status === "CANCELED" ? "canceled" : ""}`} key={transaction.id}><div className="section-title"><strong>{transaction.productSnapshot.name} · {transaction.variantSnapshot.colorName}</strong><span className={`badge ${transaction.status === "ACTIVE" ? "ok" : "off"}`}>{transaction.status === "ACTIVE" ? "정상" : "취소"}</span></div><p>{formatDate(transaction.date)} · {transaction.productSnapshot.brand} · {transaction.inputType === "PRODUCT" ? "등록 제품" : "직접 입력"}</p><p>{transaction.quantity}개 × {formatKRW(transaction.unitAmount)} = <strong>{formatKRW(transaction.totalAmount)}</strong></p>{transaction.status === "ACTIVE" && <Actions root={root} kind={kind} id={transaction.id}/>}</article>)}</div></>;
+import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { formatCount, formatKRW, formatMonthDay, withObjectParticle } from "@/lib/utils/format";
+import type { TransactionDTO } from "@/types/domain";
+
+type Kind = "sale" | "purchase";
+const label = (kind: Kind) => (kind === "sale" ? "매출" : "매입");
+export const CANCELED_NOTE = "취소됨 · 변경 불가";
+
+/** 취소를 마친 뒤 돌아갈 주소: 검색 조건은 두고 완료 안내(`canceled`)만 바꾼다. */
+export function canceledHref(pathname: string, search: string) {
+  const params = new URLSearchParams(search);
+  params.delete("saved");
+  params.delete("error");
+  params.set("canceled", "1");
+  return `${pathname}?${params.toString()}`;
 }
 
+/** 취소 확인 대화상자 글자(S-07 25:2983, S-09 25:5531). */
+export function cancelSummary(kind: Kind, transaction: TransactionDTO) {
+  const color = transaction.variantSnapshot.colorName;
+  const qty = formatCount(transaction.quantity);
+  const stock = transaction.inputType === "PRODUCT"
+    ? `취소하면 ${color} 재고가 ${qty} ${kind === "sale" ? "늘어납니다" : "줄어듭니다"}.`
+    : "직접 입력 거래라 재고는 바뀌지 않습니다.";
+  return {
+    title: `이 ${withObjectParticle(label(kind))} 취소할까요?`,
+    lines: [`${formatMonthDay(transaction.date)} · ${transaction.productSnapshot.name} ${color} ${qty} (${formatKRW(transaction.totalAmount)})`, `${stock} 취소한 거래는 다시 살릴 수 없어요.`] as const,
+    confirmLabel: `${label(kind)} 취소`,
+  };
+}
+
+/** Danger 버튼 → 확인 대화상자(돌아가기면 아무것도 안 바뀜) → 기존 서버 동작 → 완료 안내. 거부되면 서버가 `?error=`로 돌려보낸다. */
+export function CancelTransaction({ kind, transaction }: { kind: Kind; transaction: TransactionDTO }) {
+  const router = useRouter();
+  const summary = cancelSummary(kind, transaction);
+  const action = async (formData: FormData) => {
+    formData.set("from", window.location.search);
+    await cancelTransactionAction(formData);
+    router.replace(canceledHref(window.location.pathname, window.location.search), { scroll: false });
+  };
+  return <form action={action}>
+    <input type="hidden" name="id" value={transaction.id} /><input type="hidden" name="kind" value={kind} />
+    <ConfirmSubmit title={summary.title} message={<>{summary.lines[0]}<br />{summary.lines[1]}</>} confirmLabel={summary.confirmLabel}>취소</ConfirmSubmit>
+  </form>;
+}
+
+function Actions({ kind, transaction }: { kind: Kind; transaction: TransactionDTO }) {
+  if (transaction.status === "CANCELED") return <span className="note">{CANCELED_NOTE}</span>;
+  return <span className="row-actions">
+    <ButtonLink variant="secondary" size="M" href={`/${kind === "sale" ? "sales" : "purchases"}/${transaction.id}/edit`}>수정</ButtonLink>
+    <CancelTransaction kind={kind} transaction={transaction} />
+  </span>;
+}
+
+function TypeBadge({ transaction }: { transaction: TransactionDTO }) {
+  return <Badge tone={transaction.inputType === "PRODUCT" ? "info" : "neutral"}>{transaction.inputType === "PRODUCT" ? "등록 제품" : "직접 입력"}</Badge>;
+}
+function StatusBadge({ transaction }: { transaction: TransactionDTO }) {
+  return <Badge tone={transaction.status === "ACTIVE" ? "success" : "danger"}>{transaction.status === "ACTIVE" ? "정상" : "취소"}</Badge>;
+}
+
+const brandSpec = (transaction: TransactionDTO) => [transaction.productSnapshot.brand, transaction.productSnapshot.specification].filter(Boolean).join(" · ");
+const party = (transaction: TransactionDTO) => transaction.partyName || "-";
+
+/** S-07·S-09 거래 목록: PC 표 + 모바일·중간 폭 카드. */
+export function TransactionRows({ items, kind }: { items: TransactionDTO[]; kind: Kind }) {
+  return <>
+    <div className="table-wrap pc-only"><table>
+      <thead><tr><th scope="col">거래일</th><th scope="col">제품 · 브랜드 · 규격</th><th scope="col">색상</th><th scope="col">수량</th><th scope="col">단가</th><th scope="col">합계</th><th scope="col">{kind === "sale" ? "고객" : "거래처"}</th><th scope="col">유형</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead>
+      <tbody>{items.map(transaction => <tr key={transaction.id} className={transaction.status === "CANCELED" ? "off" : undefined}>
+        <td className="num">{formatMonthDay(transaction.date)}</td>
+        <td className="text"><b>{transaction.productSnapshot.name}</b><small>{brandSpec(transaction)}</small></td>
+        <td className="text">{transaction.variantSnapshot.colorName}</td>
+        <td className="num">{formatCount(transaction.quantity)}</td>
+        <td className="num">{formatKRW(transaction.unitAmount)}</td>
+        <td className="num"><b>{formatKRW(transaction.totalAmount)}</b></td>
+        <td className="text">{party(transaction)}</td>
+        <td className="center"><TypeBadge transaction={transaction} /></td>
+        <td className="center"><StatusBadge transaction={transaction} /></td>
+        <td className="center"><Actions kind={kind} transaction={transaction} /></td>
+      </tr>)}</tbody>
+    </table></div>
+    <ul className="cards">{items.map(transaction => <li className={`mcard${transaction.status === "CANCELED" ? " off" : ""}`} key={transaction.id}>
+      <div className="mcard-top"><span>{formatMonthDay(transaction.date)}</span><span><TypeBadge transaction={transaction} /> <StatusBadge transaction={transaction} /></span></div>
+      <b>{transaction.productSnapshot.name} · {transaction.variantSnapshot.colorName}</b>
+      <small className="note">{brandSpec(transaction)}</small>
+      <dl>
+        <dt>수량 × 단가</dt><dd>{formatCount(transaction.quantity)} × {formatKRW(transaction.unitAmount)}</dd>
+        <dt>합계</dt><dd><b>{formatKRW(transaction.totalAmount)}</b></dd>
+        <dt>{kind === "sale" ? "고객" : "거래처"}</dt><dd>{party(transaction)}</dd>
+      </dl>
+      {transaction.status === "CANCELED" ? <p className="note">{CANCELED_NOTE}</p> : <Actions kind={kind} transaction={transaction} />}
+    </li>)}</ul>
+  </>;
+}

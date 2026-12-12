@@ -1,6 +1,8 @@
-import Link from "next/link";
+import { requireSession } from "@/lib/auth/session";
 import { TransactionList } from "@/components/transactions/TransactionList";
+
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const query = await searchParams;
-  return <><div className="page-title"><div><h1>매입</h1><p>매입 생성·수정·취소 내역입니다.</p></div><Link className="button primary" href="/purchases/new">매입 등록</Link></div>{query.error && <p className="alert error">{query.error}</p>}<TransactionList kind="purchase" query={query}/></>;
+  // #56: 레이아웃 검사만으로는 페이지 데이터가 같이 렌더링되므로 페이지마다 세션을 먼저 확인한다.
+  await requireSession();
+  return <TransactionList kind="purchase" query={await searchParams} />;
 }

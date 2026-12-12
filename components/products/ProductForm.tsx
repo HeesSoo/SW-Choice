@@ -1,19 +1,130 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { saveProductAction } from "@/app/actions/products";
-import { SubmitButton } from "@/components/common/SubmitButton";
-import type { ProductDTO, VariantDTO } from "@/types/domain";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { ConfirmDialog } from "@/components/ui/Dialog";
+import { TextField } from "@/components/ui/Field";
+import { blankVariant, checkProductForm, statusFromAction, toFormValues, type FieldErrors, type ProductFormStatus, type ProductFormValues, type VariantFormValue } from "@/lib/products/form";
+import type { ProductDTO } from "@/types/domain";
 
-const blankVariant = (): VariantDTO => ({ id: "", productId: "", colorName: "기본", colorCode: null, sku: null, openingStock: 0, lowStockThreshold: 5, isActive: true });
+export const PRODUCT_FORM_TEXT = {
+  colorNote: "색상명은 띄어쓰기·대소문자를 무시하고 같은 이름을 막습니다. 색상을 하나도 넣지 않으면 \"기본\" 색상으로 저장됩니다. 부족 기준의 처음 값은 5입니다.",
+  savedColor: "저장된 색상은 삭제 대신 비활성",
+  invalidTitle: "저장하지 못했어요",
+  invalidBody: "표시된 칸을 고친 뒤 다시 저장해 주세요. 입력한 내용은 그대로 있어요.",
+  failedTitle: "제품을 저장하지 못했어요",
+  failedBody: "입력한 내용은 그대로 있어요. 잠시 후 다시 저장해 주세요.",
+  leaveTitle: "저장하지 않고 목록으로 갈까요?",
+  leaveBody: "지금까지 입력한 내용은 저장되지 않아요.",
+};
+
+type Handlers = {
+  onField?: (key: keyof Omit<ProductFormValues, "variants" | "productCode">, value: string | boolean) => void;
+  onVariant?: (index: number, patch: Partial<VariantFormValue>) => void;
+  onAddVariant?: () => void;
+  onRemoveVariant?: (index: number) => void;
+  onLeave?: () => void;
+};
+
+/** S-06 제품 폼 화면(상태 없이 그리기만). 칸 오류는 칸 아래, 서버 오류는 폼 위 Alert로 나눈다. */
+export function ProductFormView({ values, status, pending = false, editing = false, onField, onVariant, onAddVariant, onRemoveVariant, onLeave }: { values: ProductFormValues; status: ProductFormStatus; pending?: boolean; editing?: boolean } & Handlers) {
+  const errors: FieldErrors = status.kind === "invalid" ? status.fieldErrors : {};
+  const text = (key: "name" | "brand" | "specification" | "headOfficeCost" | "purchaseCost" | "defaultSalePrice") => ({
+    id: `product-${key}`, value: values[key], disabled: pending, error: errors[key],
+    onChange: (event: { target: { value: string } }) => onField?.(key, event.target.value),
+  });
+  return <>
+    {!pending && status.kind === "invalid" && <Alert tone="error" title={PRODUCT_FORM_TEXT.invalidTitle}>{errors._form ?? PRODUCT_FORM_TEXT.invalidBody}</Alert>}
+    {!pending && status.kind === "failed" && <Alert tone="error" title={PRODUCT_FORM_TEXT.failedTitle}>{status.message} {PRODUCT_FORM_TEXT.failedBody}</Alert>}
+    {editing && <Alert tone="info" title="이미 저장된 색상은 지울 수 없어요">거래 기록을 지키기 위해 저장된 색상은 &quot;활성&quot;을 해제해 비활성으로만 바꿀 수 있습니다.</Alert>}
+    <section className="card">
+      <h2>기본 정보</h2>
+      <div className="grid g3">
+        <TextField label="제품명" required placeholder="예: 데일리 타월" {...text("name")} />
+        <TextField label="브랜드" required placeholder="예: SW Choice" {...text("brand")} />
+        <TextField label="규격" placeholder="예: 40×80cm" {...text("specification")} />
+        <TextField label="본사 원가 (원)" required inputMode="numeric" placeholder="0" {...text("headOfficeCost")} />
+        <TextField label="내 원가 (원)" required inputMode="numeric" placeholder="0" help="매입 단가의 처음 값으로 쓰여요." {...text("purchaseCost")} />
+        <TextField label="판매가 (원)" required inputMode="numeric" placeholder="0" help="매출 단가의 처음 값으로 쓰여요." {...text("defaultSalePrice")} />
+      </div>
+      <Checkbox id="product-isActive" label={<span>판매 중 (활성 제품)</span>} checked={values.isActive} disabled={pending} onChange={event => onField?.("isActive", event.target.checked)} />
+    </section>
+    <section className="card">
+      <h2>색상과 재고</h2>
+      <p className="note">{PRODUCT_FORM_TEXT.colorNote}</p>
+      {values.variants.map((variant, index) => {
+        const key = (field: string) => `variants.${index}.${field}`;
+        return <div className={`color-row${variant.id ? " saved" : ""}`} key={variant.id || `new-${index}`}>
+          <TextField id={`variant-${index}-colorName`} label="색상명" required placeholder="예: 아이보리" value={variant.colorName} disabled={pending} error={errors[key("colorName")]} onChange={event => onVariant?.(index, { colorName: event.target.value })} />
+          <TextField id={`variant-${index}-openingStock`} label="초기 재고" required inputMode="numeric" value={variant.openingStock} disabled={pending} error={errors[key("openingStock")]} onChange={event => onVariant?.(index, { openingStock: event.target.value })} />
+          <TextField id={`variant-${index}-lowStockThreshold`} label="부족 기준" inputMode="numeric" placeholder="5" value={variant.lowStockThreshold} disabled={pending} error={errors[key("lowStockThreshold")]} onChange={event => onVariant?.(index, { lowStockThreshold: event.target.value })} />
+          <div className="cell-box"><span className="label">상태</span><div className="box"><Checkbox id={`variant-${index}-isActive`} label={<span>활성</span>} checked={variant.isActive} disabled={pending} onChange={event => onVariant?.(index, { isActive: event.target.checked })} /></div></div>
+          <div className="cell-box"><span className="label">관리</span><div className="box">{variant.id
+            ? <p className="note">{PRODUCT_FORM_TEXT.savedColor}</p>
+            : <Button variant="secondary" size="M" disabled={pending} onClick={() => onRemoveVariant?.(index)} aria-label={`${index + 1}번째 색상 행 삭제`}>행 삭제</Button>}</div></div>
+        </div>;
+      })}
+      <div><Button variant="secondary" size="M" disabled={pending} onClick={() => onAddVariant?.()}>+ 색상 추가</Button></div>
+    </section>
+    <div className="action-bar">
+      <p className="note">* 표시는 꼭 입력해야 해요.</p>
+      <div className="actions">
+        <Button variant="secondary" disabled={pending} onClick={() => onLeave?.()}>목록으로</Button>
+        <Button type="submit" loading={pending}>{pending ? "저장 중…" : "제품 저장"}</Button>
+      </div>
+    </div>
+  </>;
+}
+
+export function isDirty(current: ProductFormValues, initial: ProductFormValues) {
+  return JSON.stringify(current) !== JSON.stringify(initial);
+}
+
+/** 제품 등록·수정 폼. 저장 전에 화면에서 같은 규칙으로 확인하고, 저장 중에는 모든 칸과 버튼을 막는다. */
 export function ProductForm({ product }: { product?: ProductDTO }) {
-  const [state, action] = useActionState(saveProductAction, {});
-  const [variants, setVariants] = useState(product?.variants.map((variant) => ({ ...variant, colorCode: null, sku: null })) ?? [blankVariant()]);
-  const update = (index: number, patch: Partial<VariantDTO>) => setVariants((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
-  const initial = product ?? { name: "", specification: "", brand: "", headOfficeCost: 0, purchaseCost: 0, defaultSalePrice: 0, isActive: true };
-  return <form action={(formData) => { const read = (key: string) => String(formData.get(key) ?? ""); formData.set("payload", JSON.stringify({ productCode: product?.productCode ?? null, name: read("name"), specification: read("specification"), brand: read("brand"), headOfficeCost: read("headOfficeCost"), purchaseCost: read("purchaseCost"), defaultSalePrice: read("defaultSalePrice"), isActive: formData.get("isActive") === "on", variants })); action(formData); }} className="stack">
-    <input type="hidden" name="id" value={product?.id ?? ""}/>{state.error && <p className="alert error">{state.error}</p>}
-    <section className="panel"><h2>제품 정보</h2><div className="form-grid product-info-grid"><label>제품명 *<input name="name" required defaultValue={initial.name}/></label><label>규격<input name="specification" defaultValue={initial.specification}/></label><label>브랜드 *<input name="brand" required defaultValue={initial.brand}/></label><label>본사 원가<input name="headOfficeCost" type="number" min="0" step="1" required defaultValue={initial.headOfficeCost}/></label><label>내 원가<input name="purchaseCost" type="number" min="0" step="1" required defaultValue={initial.purchaseCost}/></label><label>기본 판매가<input name="defaultSalePrice" type="number" min="0" step="1" required defaultValue={initial.defaultSalePrice}/></label><label className="check"><input name="isActive" type="checkbox" defaultChecked={initial.isActive}/><span>활성 제품</span></label></div></section>
-    <section className="panel"><div className="section-title"><h2>색상 옵션</h2><button type="button" className="button" onClick={() => setVariants((items) => [...items, { ...blankVariant(), colorName: "" }])}>색상 추가</button></div><div className="variant-list">{variants.map((variant, index) => <div className="variant-row" key={variant.id || index}><label>색상 *<input value={variant.colorName} required placeholder="예: 네이비, 아이보리" onChange={(event) => update(index, { colorName: event.target.value })}/></label><label>초기 재고<input type="number" min="0" step="1" value={variant.openingStock} onChange={(event) => update(index, { openingStock: Number(event.target.value) })}/></label><label>부족 기준<input type="number" min="0" step="1" value={variant.lowStockThreshold} onChange={(event) => update(index, { lowStockThreshold: Number(event.target.value) })}/></label><label className="check"><input type="checkbox" checked={variant.isActive} onChange={(event) => update(index, { isActive: event.target.checked })}/><span>활성</span></label><button type="button" className="button danger-soft" disabled={variants.length === 1} onClick={() => variant.id ? update(index, { isActive: false }) : setVariants((items) => items.filter((_, itemIndex) => itemIndex !== index))}>{variant.id ? "비활성화" : "제거"}</button></div>)}</div></section>
-    <div className="actions"><SubmitButton/><a className="button" href="/products">취소</a></div>
+  const router = useRouter();
+  const initial = useMemo(() => toFormValues(product), [product]);
+  const [values, setValues] = useState(initial);
+  const [clientErrors, setClientErrors] = useState<FieldErrors | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [state, dispatch, pending] = useActionState(saveProductAction, {});
+  const status: ProductFormStatus = clientErrors ? { kind: "invalid", fieldErrors: clientErrors } : statusFromAction(state, values);
+  const setVariants = (update: (rows: VariantFormValue[]) => VariantFormValue[]) => setValues(current => ({ ...current, variants: update(current.variants) }));
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
+    const checked = checkProductForm(values);
+    if (!checked.ok) {
+      setClientErrors(checked.fieldErrors);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('form [aria-invalid="true"]')?.focus());
+      return;
+    }
+    setClientErrors(null);
+    const formData = new FormData();
+    formData.set("id", product?.id ?? "");
+    formData.set("payload", JSON.stringify(checked.payload));
+    startTransition(() => dispatch(formData));
+  };
+  const leave = () => (isDirty(values, initial) ? setLeaving(true) : router.push("/products"));
+  return <form className="stack-lg" noValidate onSubmit={submit} aria-busy={pending}>
+    <ProductFormView values={values} status={status} pending={pending} editing={Boolean(product)}
+      onField={(key, value) => setValues(current => ({ ...current, [key]: value }))}
+      onVariant={(index, patch) => setVariants(rows => rows.map((row, at) => (at === index ? { ...row, ...patch } : row)))}
+      onAddVariant={() => setVariants(rows => [...rows, blankVariant()])}
+      onRemoveVariant={index => { setClientErrors(null); setVariants(rows => rows.filter((row, at) => at !== index || Boolean(row.id))); }}
+      onLeave={leave} />
+    <ConfirmDialog open={leaving} title={PRODUCT_FORM_TEXT.leaveTitle} description={PRODUCT_FORM_TEXT.leaveBody} confirmLabel="목록으로" cancelLabel="계속 입력" tone="primary" onCancel={() => setLeaving(false)} onConfirm={() => router.push("/products")} />
   </form>;
+}
+
+/** 머리(빵부스러기 + 제목 + 설명). */
+export function ProductFormHead({ editing = false }: { editing?: boolean }) {
+  return <div className="page-head"><div>
+    <p className="crumb">제품 › {editing ? "제품 수정" : "제품 등록"}</p>
+    <h1>{editing ? "제품 수정" : "제품 등록"}</h1>
+    <p className="desc">제품 정보와 색상을 한 화면에서 함께 저장합니다.</p>
+  </div></div>;
 }

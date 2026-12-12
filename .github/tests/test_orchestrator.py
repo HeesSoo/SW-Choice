@@ -153,6 +153,16 @@ class QueueTests(unittest.TestCase):
   self.issue_api={'number':4,'labels':[{'name':'진행중'}]};self.finish('build #4 round 1','failure');self.invoke()
   self.assertIn(('issue','edit','4','--remove-label','진행중'),self.calls)
   self.assertIn(('issue','edit','4','--add-label','needs-pm'),self.calls)
+ def test_cancelled_plan_run_on_feature_issue_changes_nothing(self):
+  # 라벨을 여러 개 붙여 plan 실행이 동시 실행 제한으로 취소된 경우: needs-pm도, 진행중 해제도 하지 않는다.
+  self.issue_api={'number':29,'labels':[{'name':'auto'},{'name':'진행중'}]};self.finish('plan #29 issues','cancelled');self.invoke()
+  self.assertEqual(self.issue_writes(),[])
+ def test_cancelled_plan_run_on_service_issue_still_flags(self):
+  self.issue_api={'number':2,'labels':[{'name':'auto'},{'name':'서비스'}]};self.finish('plan #2 issue_comment','cancelled');self.invoke()
+  self.assertIn(('issue','edit','2','--add-label','needs-pm'),self.calls)
+ def test_cancelled_build_run_still_flags(self):
+  self.issue_api={'number':22,'labels':[{'name':'auto'},{'name':'진행중'}]};self.finish('build #22 round 1','cancelled');self.invoke()
+  self.assertIn(('issue','edit','22','--add-label','needs-pm'),self.calls)
  def test_inflight_run_blocks_selection(self):
   self.items=[self.item(2,['auto','대기'])];self.runs=[{'status':'in_progress'}];self.invoke()
   self.assertFalse(any(x[:2]==('workflow','run') for x in self.calls))

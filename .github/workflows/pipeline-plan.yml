@@ -18,8 +18,8 @@ concurrency:
   group: ai-pipeline
   cancel-in-progress: false
 env:
-  # 기준 브랜치 = 저장소 기본 브랜치(develop 권장). 기능 PR은 여기로 merge된다.
-  BASE_BRANCH: ${{ github.event.repository.default_branch }}
+  # 기준 브랜치 = 기능 PR이 merge되는 곳. Variables BASE_BRANCH로 바꿀 수 있고 비우면 develop. 저장소 기본 브랜치(main)는 배포용.
+  BASE_BRANCH: ${{ vars.BASE_BRANCH || 'develop' }}
 jobs:
   gate:
     if: |-
@@ -43,8 +43,10 @@ jobs:
         N: ${{ inputs.issue || github.event.issue.number }}
         EVENT: ${{ github.event_name }}
         BODY: ${{ github.event.comment.body }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
-        [ "$GITHUB_REF_NAME" = "$BASE_BRANCH" ] || exit 1
+        # 이슈 이벤트는 저장소 기본 브랜치(main)에서, 다시 시작(dispatch)은 기준 브랜치(develop)에서 돈다.
+        [ "$GITHUB_REF_NAME" = "$BASE_BRANCH" ] || [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ] || exit 1
         [[ "$N" =~ ^[1-9][0-9]*$ ]] || exit 1
         sleep 5   # 템플릿 라벨이 모두 붙을 때까지 잠깐 기다림
         LABELS=$(gh issue view "$N" --json labels -q '[.labels[].name] | join(",")')
@@ -190,6 +192,8 @@ jobs:
     steps:
     - uses: actions/checkout@v5
       with:
+        # 기획 브랜치는 기준 브랜치(develop)에서 딴다. 이슈 이벤트 실행은 main에서 돌기 때문.
+        ref: ${{ env.BASE_BRANCH }}
         fetch-depth: 0
         persist-credentials: false
     - env:

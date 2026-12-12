@@ -1,2 +1,9 @@
-import { TransactionForm } from "@/components/transactions/TransactionForm"; import { getProducts } from "@/lib/dal/catalog";
-export default async function NewSalePage() { return <><div className="page-title"><h1>매출 등록</h1></div><TransactionForm kind="sale" products={await getProducts(false)}/></>; }
+import { requireSession } from "@/lib/auth/session";
+import { TransactionForm, TransactionFormHead } from "@/components/transactions/TransactionForm";
+import { getProducts } from "@/lib/dal/catalog";
+
+export default async function NewSalePage() {
+  // #56: 레이아웃 검사만으로는 페이지 데이터가 같이 렌더링되므로 페이지마다 세션을 먼저 확인한다.
+  await requireSession();
+  return <><TransactionFormHead kind="sale" /><TransactionForm kind="sale" products={await getProducts(false)} /></>;
+}

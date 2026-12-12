@@ -1,1 +1,2 @@
-export default function Loading() { return <div className="empty">데이터를 불러오는 중입니다…</div>; }
+import { Spinner } from "@/components/ui/Spinner";
+export default function Loading() { return <div className="state-block"><Spinner label="화면을 불러오는 중이에요…" /></div>; }

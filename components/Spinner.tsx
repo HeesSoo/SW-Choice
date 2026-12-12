@@ -1,10 +1,2 @@
-export function Spinner() {
-  return (
-    <div className="flex items-center justify-center h-64">
-      <div className="relative">
-        <div className="w-12 h-12 rounded-full border-4 border-gray-200"></div>
-        <div className="w-12 h-12 rounded-full border-4 border-indigo-600 border-t-transparent animate-spin absolute top-0 left-0"></div>
-      </div>
-    </div>
-  );
-}
+// 레거시 경로. 새 코드는 components/ui/Spinner를 쓴다.
+export { Spinner } from "@/components/ui/Spinner";

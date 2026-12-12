@@ -1,5 +1,5 @@
 import "server-only";
-import { ObjectId, type ClientSession } from "mongodb";
+import { ObjectId, type ClientSession, type Filter } from "mongodb";
 import { getDb } from "@/lib/mongodb/client";
 import { registeredTransactionMatch } from "@/lib/inventory/transaction-type";
 import type { ProductDTO, VariantDTO } from "@/types/domain";
@@ -10,21 +10,25 @@ type VariantDoc = Omit<VariantDTO, "id" | "productId" | "stock"> & { _id: Object
 export function validId(id: string) { return ObjectId.isValid(id) && new ObjectId(id).toHexString() === id.toLowerCase(); }
 export function oid(id: string) { if (!validId(id)) throw new Error("올바르지 않은 ID입니다."); return new ObjectId(id); }
 
-export async function stockForVariant(variantId: ObjectId, excludeSaleId?: ObjectId) {
+export async function stockForVariant(variantId: ObjectId, excludeSaleId?: ObjectId, session?: ClientSession) {
   const db = await getDb();
-  const variant = await db.collection<VariantDoc>("productVariants").findOne({ _id: variantId });
+  const variant = await db.collection<VariantDoc>("productVariants").findOne({ _id: variantId }, { session });
   if (!variant) throw new Error("색상 옵션을 찾을 수 없습니다.");
   const base = { ...registeredTransactionMatch(), productVariantId: variantId, status: "ACTIVE" };
-  const [purchases, sales] = await Promise.all([
-    db.collection("purchases").aggregate<{ total: number }>([{ $match: base }, { $group: { _id: null, total: { $sum: "$quantity" } } }]).next(),
-    db.collection("sales").aggregate<{ total: number }>([{ $match: { ...base, ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}) } }, { $group: { _id: null, total: { $sum: "$quantity" } } }]).next(),
-  ]);
+  // 트랜잭션 세션을 받을 수 있으므로 두 합계를 차례로 읽는다(한 세션에 동시 명령 금지, #56).
+  const purchases = await db.collection("purchases").aggregate<{ total: number }>([{ $match: base }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next();
+  const sales = await db.collection("sales").aggregate<{ total: number }>([{ $match: { ...base, ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}) } }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next();
   return variant.openingStock + (purchases?.total ?? 0) - (sales?.total ?? 0);
 }
 
 export async function getProducts(includeInactive = true): Promise<ProductDTO[]> {
+  return loadProducts(includeInactive ? {} : { isActive: true });
+}
+
+/** 제품과 색상 재고를 한 번에 집계한다(색상마다 따로 조회하지 않음). */
+async function loadProducts(filter: Filter<ProductDoc>): Promise<ProductDTO[]> {
   const db = await getDb();
-  const products = await db.collection<ProductDoc>("products").find(includeInactive ? {} : { isActive: true }).sort({ name: 1 }).toArray();
+  const products = await db.collection<ProductDoc>("products").find(filter).sort({ name: 1 }).toArray();
   const variants = await db.collection<VariantDoc>("productVariants").find({ productId: { $in: products.map((p) => p._id) } }).sort({ colorName: 1 }).toArray();
   const match = { ...registeredTransactionMatch(), status: "ACTIVE", productVariantId: { $in: variants.map(v => v._id) } };
   const totals = async (collection: string) => db.collection(collection).aggregate<{ _id: ObjectId; total: number }>([
@@ -40,7 +44,11 @@ export async function getProducts(includeInactive = true): Promise<ProductDTO[]>
   });
 }
 
-export async function getProduct(id: string) { return (await getProducts(true)).find((p) => p.id === id) ?? null; }
+/** 이슈 #10: ID 하나만 조회. 잘못된 ID면 DB를 부르지 않고 null. */
+export async function getProduct(id: string) {
+  if (!validId(id)) return null;
+  return (await loadProducts({ _id: new ObjectId(id) }))[0] ?? null;
+}
 
 type ProductInput = Omit<ProductDTO, "id" | "variants" | "totalStock"> & { variants: Array<Omit<VariantDTO, "id" | "productId" | "stock"> & { id?: string }> };
 export async function saveProduct(input: ProductInput, id?: string) {
@@ -66,5 +74,13 @@ export async function saveProduct(input: ProductInput, id?: string) {
 
 export async function deactivateProduct(id: string) {
   const db = await getDb(); const now = new Date(); const productId = oid(id);
-  await Promise.all([db.collection("products").updateOne({ _id: productId }, { $set: { isActive: false, updatedAt: now } }), db.collection("productVariants").updateMany({ productId }, { $set: { isActive: false, updatedAt: now } })]);
+  // 이슈 #7: 제품과 모든 색상을 한 트랜잭션으로 바꾼다(하나라도 실패하면 아무것도 바뀌지 않는다).
+  const session = db.client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const result = await db.collection("products").updateOne({ _id: productId }, { $set: { isActive: false, updatedAt: now } }, { session });
+      if (!result.matchedCount) throw new Error("제품을 찾을 수 없습니다.");
+      await db.collection("productVariants").updateMany({ productId }, { $set: { isActive: false, updatedAt: now } }, { session });
+    });
+  } finally { await session.endSession(); }
 }
