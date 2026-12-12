@@ -20,6 +20,7 @@ export function ProductsHead() {
 
 /** 완료 안내: 비활성화(S-05 24:1904), 저장 후 돌아옴(24:2125). */
 export function ProductsNotice({ query }: { query: FeedQuery }) {
+  if (query.error) return <Alert tone="error" title="제품을 비활성화하지 못했어요">{query.error} 목록은 바뀌지 않았습니다.</Alert>;
   if (query.deactivated) return <Alert tone="success" title={`${withObjectParticle(query.deactivated)} 비활성화했어요`}>기존 거래와 재고 기록은 그대로 있어요. 목록을 처음부터 다시 불러왔습니다.</Alert>;
   if (query.saved) return <Alert tone="success" title="제품을 저장했어요">목록을 처음부터 다시 불러왔습니다.</Alert>;
   return null;

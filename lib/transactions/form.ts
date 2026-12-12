@@ -213,7 +213,8 @@ export function checkTransactionForm(kind: Kind, values: TransactionFormValues, 
 
 export type TransactionFormStatus = { kind: "idle" } | { kind: "invalid"; fieldErrors: FieldErrors; overStock: boolean } | { kind: "failed"; message: string };
 
-/** 서버 결과: 지금 서버는 `error` 글자만 준다(폼 위 Alert). */
-export function statusFromAction(state: { error?: string } | undefined): TransactionFormStatus {
+/** 서버 결과: 검증 오류(`fieldErrors`)는 칸 아래, 그 밖의 실패(`error`만)는 폼 위 Alert. */
+export function statusFromAction(state: { error?: string; fieldErrors?: Record<string, string> } | undefined): TransactionFormStatus {
+  if (state?.fieldErrors && Object.keys(state.fieldErrors).length) return { kind: "invalid", fieldErrors: { ...state.fieldErrors }, overStock: false };
   return state?.error ? { kind: "failed", message: state.error } : { kind: "idle" };
 }
