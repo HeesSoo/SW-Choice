@@ -41,7 +41,7 @@ export async function catalogFeed(kind: "products" | "inventory", query: FeedQue
     const conditions: Document[] = [];
     if (query.search) conditions.push({ $regexMatch: { input: { $concat: ["$name", " ", "$$v.colorName"] }, regex: escapeSearch(query.search), options: "i" } });
     if (query.active === "true" || query.active === "false") conditions.push({ $eq: [{ $and: ["$isActive", "$$v.isActive"] }, query.active === "true"] });
-    if (query.stock === "out") conditions.push({ $eq: ["$$v.stock", 0] });
+    if (query.stock === "out") conditions.push({ $lte: ["$$v.stock", 0] });
     if (query.stock === "low") conditions.push({ $and: [{ $gt: ["$$v.stock", 0] }, { $lte: ["$$v.stock", "$$v.lowStockThreshold"] }] });
     if (conditions.length) pipeline.push({ $set: { variants: { $filter: { input: "$variants", as: "v", cond: { $and: conditions } } } } });
     pipeline.push({ $match: { "variants.0": { $exists: true } } }, { $set: { maxStock: { $max: "$variants.stock" } } });

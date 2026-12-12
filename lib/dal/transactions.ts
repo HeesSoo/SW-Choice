@@ -1,7 +1,7 @@
 import "server-only";
 import type { ClientSession, Db, Document, MongoClient } from "mongodb";
 import { getDb } from "@/lib/mongodb/client";
-import { oid, stockForVariant } from "./catalog";
+import { oid, stockForVariant, validId } from "./catalog";
 import { calculateTotal, stockChangeError, stockDeltas, type StockChange, type StockTransaction } from "@/lib/inventory/rules";
 import { transactionInputType } from "@/lib/inventory/transaction-type";
 import { decideSnapshot, linkError, type LinkTarget, type SnapshotSource } from "@/lib/transactions/snapshot";
@@ -27,12 +27,22 @@ async function checkedSnapshot(input: TransactionInput, existing: Document | nul
   return { productId, productVariantId: variantId, ...decideSnapshot(source, input, target) };
 }
 
-export async function listTransactions(kind: Kind): Promise<TransactionDTO[]> {
-  const docs = await (await getDb()).collection(collectionName(kind)).find({}).sort(kind === "purchase" ? { purchasedAt: -1 } : { soldAt: -1 }).toArray();
-  return docs.map((d) => ({ id: d._id.toHexString(), date: (d[kind === "purchase" ? "purchasedAt" : "soldAt"] as Date).toISOString(), inputType: transactionInputType(d), productId: d.productId?.toHexString() ?? null, productVariantId: d.productVariantId?.toHexString() ?? null, productSnapshot: d.productSnapshot, variantSnapshot: d.variantSnapshot, quantity: d.quantity, unitAmount: d[kind === "purchase" ? "unitCost" : "unitPrice"], totalAmount: d.totalAmount, partyName: d[kind === "purchase" ? "supplierName" : "customerName"] ?? null, frontPrintContent: d.frontPrintContent ?? null, backPrintContent: d.backPrintContent ?? null, note: d.note ?? null, status: d.status }));
+/** 거래 문서 → 화면용 DTO. 목록·단건·대시보드 최근 거래가 같이 쓴다. */
+export function toTransactionDTO(kind: Kind, d: Document): TransactionDTO {
+  return { id: d._id.toHexString(), date: (d[kind === "purchase" ? "purchasedAt" : "soldAt"] as Date).toISOString(), inputType: transactionInputType(d), productId: d.productId?.toHexString() ?? null, productVariantId: d.productVariantId?.toHexString() ?? null, productSnapshot: d.productSnapshot, variantSnapshot: d.variantSnapshot, quantity: d.quantity, unitAmount: d[kind === "purchase" ? "unitCost" : "unitPrice"], totalAmount: d.totalAmount, partyName: d[kind === "purchase" ? "supplierName" : "customerName"] ?? null, frontPrintContent: d.frontPrintContent ?? null, backPrintContent: d.backPrintContent ?? null, note: d.note ?? null, status: d.status };
 }
 
-export async function getTransaction(kind: Kind, id: string) { return (await listTransactions(kind)).find((t) => t.id === id) ?? null; }
+export async function listTransactions(kind: Kind): Promise<TransactionDTO[]> {
+  const docs = await (await getDb()).collection(collectionName(kind)).find({}).sort(kind === "purchase" ? { purchasedAt: -1 } : { soldAt: -1 }).toArray();
+  return docs.map((d) => toTransactionDTO(kind, d));
+}
+
+/** 이슈 #10: ID 하나만 조회. 잘못된 ID면 DB를 부르지 않고 null. */
+export async function getTransaction(kind: Kind, id: string) {
+  if (!validId(id)) return null;
+  const doc = await (await getDb()).collection(collectionName(kind)).findOne({ _id: oid(id) });
+  return doc ? toTransactionDTO(kind, doc) : null;
+}
 
 /** 이슈 #8: 재고 확인과 저장을 MongoDB 트랜잭션 하나로. `client`가 없는 테스트용 DB 래퍼(이미 바깥 트랜잭션 안)에서는 세션 없이 실행한다. */
 async function withStockTransaction<T>(db: Db, work: (session?: ClientSession) => Promise<T>): Promise<T> {
