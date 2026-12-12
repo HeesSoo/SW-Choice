@@ -154,13 +154,41 @@ export function originRepo(cwd) {
   }
 }
 
+// 클라우드 세션(claude.ai/code·루틴)은 gh가 GitHub 프록시로 인증돼 있고 토큰 환경 변수가 없을 수 있다.
+// 그래서 gh api(REST)를 먼저 쓰고, gh가 없거나 실패하면(PC 등) api.github.com에 직접 묻는다.
+function ghApiJson(path) {
+  const out = execFileSync("gh", ["api", path.replace(/^\//, "")], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 15000,
+  });
+  return JSON.parse(out);
+}
+
 async function githubJson(path) {
+  try {
+    return ghApiJson(path);
+  } catch {
+    // 아래 직접 요청으로 넘어간다.
+  }
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "team-harness-hook" };
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`https://api.github.com${path}`, { headers, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`GitHub API ${res.status}`);
   return res.json();
+}
+
+// PR 변경 파일 전체(100개가 넘어도 빠뜨리지 않게 페이지를 넘긴다).
+async function prFiles(owner, repo, number) {
+  const all = [];
+  for (let page = 1; page <= 30; page++) {
+    const files = await githubJson(`/repos/${owner}/${repo}/pulls/${number}/files?per_page=100&page=${page}`);
+    if (!Array.isArray(files)) throw new Error("변경 파일 응답 형식이 다름");
+    all.push(...files.map((f) => f.filename));
+    if (files.length < 100) return all;
+  }
+  throw new Error("변경 파일이 너무 많아 끝까지 확인하지 못함");
 }
 
 // merge 전에 기준 브랜치와 하네스 변경을 확인한다. 문제가 있으면 이유 문자열, 괜찮으면 null.
@@ -176,8 +204,7 @@ export async function checkMerge({ owner, repo, number }) {
   if (base !== MERGE_BASE)
     return `PR #${number}의 기준 브랜치: ${base}. 팀장은 기준이 ${MERGE_BASE}인 PR만 merge한다. 그 밖(main 등, 운영 배포)은 희수가 merge한다.`;
   try {
-    const files = await githubJson(`/repos/${owner}/${repo}/pulls/${number}/files?per_page=100`);
-    const harness = files.map((f) => f.filename).filter((f) => HARNESS.test(f));
+    const harness = (await prFiles(owner, repo, number)).filter((f) => HARNESS.test(f));
     if (harness.length)
       return `PR #${number}은 하네스 파일(${harness.slice(0, 5).join(", ")}${harness.length > 5 ? " …" : ""})을 바꾼다. CI·자동화 설정 변경은 승인 항목이라 자동 merge하지 않는다. harness 라벨을 붙이고 희수에게 merge를 요청한다.`;
   } catch (e) {

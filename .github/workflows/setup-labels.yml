@@ -23,3 +23,8 @@ jobs:
 
         mk 진행중 1d76db "실행 예약 또는 진행 중"
         mk 디자인대기 f9d0c4 "PC의 Codex 디자인 대기"
+
+        # 팀 세션(클라우드 루틴)용 — .claude/routines/
+        mk 팀대기   bfd4f2 "팀 세션 루틴이 순서대로 집을 이슈"
+        mk 팀시작   5319e7 "붙이면 팀 세션 루틴이 바로 시작"
+        mk 퍼블리싱 a2eeef "Figma v2 기준 화면 퍼블리싱"
