@@ -1,6 +1,7 @@
 // 이슈 #56: 위조 쿠키로 화면 데이터가 보이던 문제의 회귀 테스트.
 // 1) proxy가 쿠키의 서명·만료를 확인한다. 2) 로그인 뒤 화면은 페이지마다 세션을 먼저 확인한다.
-import { globSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
@@ -30,7 +31,8 @@ describe("proxy 세션 확인 (#56)", () => {
 });
 
 describe("로그인 뒤 화면은 페이지에서도 세션을 확인한다 (#56)", () => {
-  const pages = globSync("app/(dashboard)/**/page.tsx");
+  // 괄호가 든 경로를 glob으로 찾으면 Node 버전마다 결과가 달라서 폴더를 직접 훑는다.
+  const pages = (readdirSync("app/(dashboard)", { recursive: true }) as string[]).filter((f) => f.endsWith("page.tsx")).map((f) => join("app/(dashboard)", f));
   it("모든 페이지가 함수 첫 줄에서 requireSession을 부른다", () => {
     expect(pages.length).toBeGreaterThanOrEqual(11);
     for (const page of pages) {
