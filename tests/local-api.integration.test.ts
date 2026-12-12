@@ -1,8 +1,8 @@
 // 이슈 #56: 테스트용 로컬 MongoDB(레플리카셋)에서 Server Action과 조회를 실제로 실행한다.
 // 실행: SWCHOICE_LOCAL_API_CHECK=1 MONGODB_URI=mongodb://127.0.0.1:27017/?replicaSet=rs0 npx vitest run tests/local-api.integration.test.ts
-// 안전장치: MONGODB_URI가 127.0.0.1·localhost가 아니면 돌지 않는다. 전용 DB(swchoiceLocalApi)만 쓰고 시작·끝에 지운다.
+// 안전장치: MONGODB_URI가 127.0.0.1·localhost가 아니면 돌지 않는다. 전용 DB(swchoiceDevLocalApi)만 쓰고,
+// 이 테스트가 만든 표시(__localApiCheck)가 없는 DB는 지우지 않고 멈춘다.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { execFileSync } from "node:child_process";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 
 vi.mock("server-only", () => ({}));
@@ -32,7 +32,8 @@ import { seoulDateValue } from "@/lib/utils/date";
 const uri = process.env.MONGODB_URI ?? "";
 const local = /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(uri);
 const enabled = process.env.SWCHOICE_LOCAL_API_CHECK === "1" && local;
-const DB_NAME = "swchoiceLocalApi";
+const DB_NAME = "swchoiceDevLocalApi";
+const MARKER = "__localApiCheck";
 let client: MongoClient;
 let db: Db;
 
@@ -65,9 +66,14 @@ describe.skipIf(!enabled)("로컬 DB Server Action 통합 확인 (#56)", () => {
     client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
     await client.connect();
     db = client.db(DB_NAME);
+    const existing = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name);
+    if (existing.length && !existing.includes(MARKER)) throw new Error(`${DB_NAME}에 이 테스트가 만들지 않은 데이터가 있어 멈춥니다.`);
     await db.dropDatabase();
-    // 운영과 같은 인덱스를 저장소의 스크립트로 만든다(이 테스트 전용 DB에만).
-    execFileSync(process.execPath, ["scripts/create-indexes.mjs", "development"], { env: { ...process.env, MONGODB_DB_NAME_DEVELOPMENT: DB_NAME }, stdio: "ignore" });
+    await db.collection(MARKER).insertOne({ createdAt: new Date() });
+    // scripts/create-indexes.mjs와 같은 고유 인덱스(색상 중복 방지)를 이 DB에만 만든다.
+    await db.collection("productVariants").createIndex({ productId: 1, normalizedColorName: 1 }, { unique: true });
+    await db.collection("productVariants").createIndex({ sku: 1 }, { unique: true, sparse: true });
+    await db.collection("products").createIndex({ productCode: 1 }, { unique: true, sparse: true });
     process.env.SESSION_SECRET = "local-api-check-secret-0123456789abcdef";
     process.env.LOGIN_ID = "local-tester";
     process.env.LOGIN_PASSWORD = "local-password";
