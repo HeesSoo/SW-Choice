@@ -17,7 +17,9 @@ async function checkedSnapshot(input: TransactionInput, existing: Document | nul
   const source: SnapshotSource | null = existing ? { inputType: transactionInputType(existing), productId: existing.productId?.toHexString?.() ?? null, productVariantId: existing.productVariantId?.toHexString?.() ?? null, productSnapshot: existing.productSnapshot ?? null, variantSnapshot: existing.variantSnapshot ?? null } : null;
   if (input.inputType === "MANUAL") return { productId: null, productVariantId: null, ...decideSnapshot(source, input, { product: null, variant: null }) };
   const db = await getDb(); const productId = oid(input.productId!); const variantId = oid(input.productVariantId!);
-  const [product, variant] = await Promise.all([db.collection("products").findOne({ _id: productId }, { session }), db.collection("productVariants").findOne({ _id: variantId, productId }, { session })]);
+  // 한 세션(트랜잭션) 안의 명령은 동시에 보내지 않는다. 레플리카셋 MongoDB가 트랜잭션 시작을 거부한다(#56).
+  const product = await db.collection("products").findOne({ _id: productId }, { session });
+  const variant = await db.collection("productVariants").findOne({ _id: variantId, productId }, { session });
   const target: LinkTarget = {
     product: product ? { name: product.name, specification: product.specification, brand: product.brand, isActive: Boolean(product.isActive) } : null,
     variant: variant ? { colorName: variant.colorName, colorCode: variant.colorCode ?? null, isActive: Boolean(variant.isActive) } : null,

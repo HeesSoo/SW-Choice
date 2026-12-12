@@ -15,10 +15,9 @@ export async function stockForVariant(variantId: ObjectId, excludeSaleId?: Objec
   const variant = await db.collection<VariantDoc>("productVariants").findOne({ _id: variantId }, { session });
   if (!variant) throw new Error("색상 옵션을 찾을 수 없습니다.");
   const base = { ...registeredTransactionMatch(), productVariantId: variantId, status: "ACTIVE" };
-  const [purchases, sales] = await Promise.all([
-    db.collection("purchases").aggregate<{ total: number }>([{ $match: base }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next(),
-    db.collection("sales").aggregate<{ total: number }>([{ $match: { ...base, ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}) } }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next(),
-  ]);
+  // 트랜잭션 세션을 받을 수 있으므로 두 합계를 차례로 읽는다(한 세션에 동시 명령 금지, #56).
+  const purchases = await db.collection("purchases").aggregate<{ total: number }>([{ $match: base }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next();
+  const sales = await db.collection("sales").aggregate<{ total: number }>([{ $match: { ...base, ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}) } }, { $group: { _id: null, total: { $sum: "$quantity" } } }], { session }).next();
   return variant.openingStock + (purchases?.total ?? 0) - (sales?.total ?? 0);
 }
 
