@@ -36,7 +36,7 @@ describe("#10 이번 달 합계·최근 거래 — REQ-08, REQ-07", () => {
     expect((early.$match.soldAt as { $gte: Date }).$gte.toISOString()).toBe("2026-11-30T15:00:00.000Z");
   });
   it("2. 합계·최근 5건은 ACTIVE만, 최근은 최신순 5건", () => {
-    expect(monthTotalPipeline("sale", new Date()).at(0)?.$match.status).toBe("ACTIVE");
+    expect(monthTotalPipeline("sale", new Date())[0].$match.status).toBe("ACTIVE");
     expect(RECENT_LIMIT).toBe(5);
     expect(recentQuery("sale")).toEqual({ filter: { status: "ACTIVE" }, sort: { soldAt: -1, _id: -1 } });
     expect(recentQuery("purchase")).toEqual({ filter: { status: "ACTIVE" }, sort: { purchasedAt: -1, _id: -1 } });
