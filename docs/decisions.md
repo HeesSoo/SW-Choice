@@ -5,6 +5,7 @@
 
 | 날짜 | 결정 | 이유 | 되돌릴 수 있음 | 정한 사람 | 출처 |
 |---|---|---|---|---|---|
+| 2026-12-12 | #22에서 토큰이 없어 개발이 고른 값 4개(`.danger-soft:hover` color-mix(danger 85%, ink), `.calendar-header button:hover` color-mix(primary 16%, surface), 이번 달 아닌 날짜 `--line`(대비 3.21:1), 비활성 위험 버튼 `--muted`/`--disabledBg`+opacity .55)는 그대로 두고 공통 ②(#23)·⑤(#26)에서 정리 | 되돌리기 쉽고 모양 정리는 컴포넌트·달력 이슈 범위 | 예 | 팀장(추천안) | 이슈 #22 QA 질문 |
 | 2026-12-12 | Figma v2 퍼블리싱 이슈 #22~#33은 Actions `auto` 파이프라인이 아니라 팀 세션(루틴 `next-issue`)으로 진행한다(아래 "#22~#33은 auto로 돌린다" 결정을 바꿈). #7~#12는 퍼블리싱 뒤로 | 희수 지시(문제가 생겨도 팀이 직접 해결, vocals 방식) | 예 | 희수 | 루틴 지시 2026-12-12 |
 | 2026-12-12 | GitHub 기본 브랜치는 `main`(운영) 그대로 두고, Actions 파이프라인의 기준 브랜치(기능 PR이 merge되는 곳)는 `develop`으로 고정한다(Variables `BASE_BRANCH`로 바꿀 수 있음). 희수가 `develop`에서 확인한 뒤 `main`으로 merge한다 | `main`은 운영, `develop`은 테스트용. 기본 브랜치를 기준으로 쓰면 파이프라인 PR이 `main`으로 감 | 예 | 희수 | 대화 2026-12-12 |
 | 2026-12-12 | Figma v2 퍼블리싱 이슈 #22~#33은 GitHub Actions 파이프라인(`auto`)으로 돌린다. 순서는 이슈 번호 순(#22부터)이고, 기존 `auto` 이슈 #7~#12는 `대기`를 떼어 퍼블리싱 뒤로 미룬다. 여러 이슈를 넣을 때는 `auto`와 `대기`를 함께 붙인다. Actions의 Claude는 Figma 커넥터가 없어 `docs/design.md`·`design/screens/*.html`을 화면 기준으로 쓴다 | 희수가 퍼블리싱부터 자동으로 돌리기를 원함. 위 "auto 라벨은 팀장이 쓰지 않는다"를 이 이슈들에 한해 바꿈 | 예 | 희수 | 대화 2026-12-12 |
