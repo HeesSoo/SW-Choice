@@ -4,6 +4,49 @@
 SW-Choice 실제 소스, package.json, GitHub 설정은 제공되지 않아 확인하지 못했습니다.
 사용자 PC 파일이나 GitHub 저장소는 직접 변경하지 않았습니다.
 
+## 0. 지금 쓰는 방식: Claude Code 팀 세션 (vocals 방식)
+
+2026-12-12부터 주 운영은 GitHub Actions가 아니라 **Claude Code 팀 세션**입니다([vocals](https://github.com/Yun-Jehyeok/vocals)와 같은 구조). 아래 1~10절의 Actions 파이프라인은 `auto` 라벨을 단 이슈에서만 도는 선택 기능으로 남아 있습니다.
+
+### 어떻게 돌아가나
+
+| 단계 | 누가 | 하는 일 |
+|---|---|---|
+| 접수 | 팀장(메인 세션) | 희수 요청을 GitHub 이슈로 만들고 순서를 알림 |
+| 기획 | `planner` 에이전트 | 확정 스펙 `docs/specs/<번호>.md`, 완료 조건 |
+| 인수 테스트 | `qa` 에이전트 | 이슈 브랜치 + draft PR(기준 `develop`), `tests/acceptance/<번호>-*` |
+| 디자인 | `designer` 에이전트 | Figma·`docs/design.md`·`design/handoff/<번호>.md` |
+| 개발 | `developer` 에이전트 | Figma 기준 구현, 인수 테스트 통과 |
+| 판정 | `qa` 에이전트 | 실행 결과 + Figma 비교로 통과/반려. 반려면 개발이 고치고 다시 판정(최대 3차) |
+| 마무리 | 팀장 | 회의록(이슈 댓글 + `docs/meetings/<번호>.md`) → ready → CI `test` 통과 확인 → **`develop`에 자동 merge** |
+
+- 에이전트끼리 묻고 답할 일은 `[질문]`·`[보고]` 형식으로 팀장이 전달합니다. 희수에게는 돈·법·범위·승인 항목만 모아서 묻습니다.
+- 규칙 파일: `.claude/rules/team.md`(팀 규칙), `.claude/skills/team-lead/SKILL.md`(팀장 절차), `.claude/agents/*.md`(역할), `.claude/hooks/`(역할별 파일 범위·push·merge 차단).
+- 훅이 막는 것: 역할 밖 파일 수정, `main`·`develop` 직접 push·강제 push, 기준이 `develop`이 아닌 PR merge, 하네스 파일(`.claude/`·`.github/`·`.ai/`·`CLAUDE.md`·`AGENTS.md`)이 바뀐 PR의 자동 merge, 디자인 담당 밖의 Figma 쓰기.
+- `main`(운영 배포)은 희수가 `develop → main` PR로 merge합니다.
+
+### 일 시키는 법
+
+- **PC**: VS Code의 Claude Code에서 이 저장소를 열고 새 대화를 시작한 뒤 말합니다.
+- **휴대폰**: claude.ai/code에서 `HeesSoo/SW-Choice` 저장소로 새 세션을 열고 말합니다. PC가 꺼져 있어도 됩니다.
+- 예시
+  - `팀장으로 docs/plans/publishing-v2.md 순서대로 퍼블리싱 재작업 진행해줘`
+  - `팀장으로 재고 화면에 "부족만 보기" 버튼이 안 눌리는 버그 고쳐줘`
+- `.claude/` 파일은 세션을 열 때 읽힙니다. 이 파일들을 바꾼 뒤에는 새 대화를 시작하세요.
+
+### 처음 한 번 할 일
+
+1. 이번 변경을 `develop`에 올립니다(희수가 커밋·푸시).
+2. GitHub → Settings → General → **Default branch를 `develop`으로** 바꿉니다. 클라우드 세션은 보통 기본 브랜치에서 시작합니다. `main`으로 두면 `.claude/` 팀 설정이 없는 상태로 시작할 수 있습니다(`develop`이 `main`에 merge되기 전까지).
+3. Settings → Branches(또는 Rules) → `main` 보호 규칙: PR 필수, 승인 1명(희수). `develop` 보호 규칙: PR 필수, 필수 검사 `test`, 승인 필요 없음(팀장이 자동 merge하므로).
+4. claude.ai → 설정 → 커넥터에서 **GitHub**과 **Figma**가 연결돼 있는지 확인합니다(PC에는 `gh`가 없어 팀장이 GitHub 커넥터로 이슈·PR·merge를 합니다).
+5. Figma 파일은 Starter 요금제라 페이지가 3개까지입니다. 지금 3개를 다 쓰고 있으니 페이지를 새로 만들지 마세요(에이전트 규칙에도 적어 두었습니다).
+
+### 사용량(크레딧)
+
+- 팀 세션은 희수의 Claude 구독 사용 한도를 씁니다(claude.ai·Claude Code·Claude Duet이 같은 한도를 나눠 씀). 에이전트 4개가 각자 일하므로 한 이슈에 드는 양이 큽니다.
+- Claude Duet 전용 크레딧을 Claude Code보다 먼저 쓰게 하는 설정은 없습니다(2026-12-12 Claude 도움말 기준). 저장소 설정으로 바꿀 수 있는 부분이 아닙니다.
+
 ## 1. 확정 모델
 
 | 담당 | 모델 ID | 추론 수준 |
