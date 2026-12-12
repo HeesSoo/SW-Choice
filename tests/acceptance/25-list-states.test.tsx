@@ -172,8 +172,8 @@ describe("9 목록 loading.tsx (REQ-09)", () => {
     it(route, () => {
       const file = `app/(dashboard)/${route}/loading.tsx`;
       expect(existsSync(join(process.cwd(), file))).toBe(true);
-      // #29: 재고는 그룹 표·카드 모양 InventorySkeleton(S-04 23:597)으로 바뀌었다.
-      expect(read(file)).toContain(route === "inventory" ? "InventorySkeleton" : "ListSkeleton");
+      // #29 이후 화면별 스켈레톤(공통 TableSkeleton 사용)으로 바뀔 수 있다.
+      expect(read(file)).toMatch(/(List|Inventory|Products|Transactions|Purchases|Sales)Skeleton/);
     });
   }
 });

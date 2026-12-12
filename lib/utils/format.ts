@@ -16,3 +16,11 @@ export function formatSeoulMonthToDate(date: Date = new Date()) {
   return `${parts.month}월 1일 ~ ${parts.month}월 ${parts.day}일`;
 }
 export const formatCount = (value: number) => `${new Intl.NumberFormat("ko-KR").format(value)}개`;
+
+/** 받침이 있으면 "을", 없으면 "를"을 붙인다. 한글로 끝나지 않으면 "을(를)". */
+export function withObjectParticle(word: string): string {
+  const last = word.trim().slice(-1);
+  const code = last.charCodeAt(0) - 0xac00;
+  if (!last || code < 0 || code > 11171) return `${word}을(를)`;
+  return `${word}${code % 28 ? "을" : "를"}`;
+}
