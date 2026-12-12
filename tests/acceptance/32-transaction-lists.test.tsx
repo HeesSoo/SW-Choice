@@ -173,7 +173,8 @@ describe("6 옛 화면 정리 (REQ-12)", () => {
   });
   it("서버 동작·조회 로직은 그대로", () => {
     const actions = read("app/actions/transactions.ts");
-    expect(actions).toContain("?error=${encodeURIComponent(message)}");
+    // #8부터 거부 주소는 rejectedHref(검색 조건 유지 + ?error=)로 만든다.
+    expect(actions).toMatch(/rejectedHref\(`\/\$\{kind === "sale" \? "sales" : "purchases"\}`, String\(formData\.get\("from"\) \?\? ""\), message\)/);
     expect(read("components/common/InfiniteFeed.tsx")).toContain('from "@/components/common/FeedRows"');
   });
 });
