@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
+import { TableSkeleton } from "@/components/ui/ListState";
 import type { FeedQuery } from "@/lib/utils/feed";
 
 export const INVENTORY_DESC = "제품별로 묶어 색상마다 재고를 보여 줍니다. 0개는 품절, 부족 기준 이하는 부족입니다.";
@@ -35,12 +35,7 @@ export function inventoryEmpty(query: FeedQuery): { title: string; description: 
 export function InventorySkeleton() {
   return <>
     <InventoryHead />
-    <div className="table-wrap pc-only" aria-hidden="true"><table>
-      <thead><tr>{["제품", "브랜드", "규격", "색상", "색상 재고", "제품 재고", "상태"].map(head => <th scope="col" key={head}>{head}</th>)}</tr></thead>
-      <tbody>{Array.from({ length: 5 }, (_, row) => <tr key={row}>{Array.from({ length: 7 }, (_, col) => <td key={col}><span className="sk" /></td>)}</tr>)}</tbody>
-    </table></div>
-    <ul className="cards" aria-hidden="true">{[0, 1].map(card => <li className="mcard" key={card}><span className="sk" /><span className="sk big" /><span className="sk" /></li>)}</ul>
-    <div className="list-footer"><Spinner label="불러오는 중…" /></div>
+    <TableSkeleton headers={["제품", "브랜드", "규격", "색상", "색상 재고", "제품 재고", "상태"]} />
   </>;
 }
 

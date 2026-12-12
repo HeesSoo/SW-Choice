@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { loadFeed } from "@/app/actions/feed";
-import { ProductRows, TransactionRows } from "@/components/common/FeedRows";
+import { TransactionRows } from "@/components/common/FeedRows";
 import { InventoryRows } from "@/components/inventory/InventoryRows";
+import { ProductRows } from "@/components/products/ProductRows";
 import { EmptyState, ListFooter } from "@/components/ui/ListState";
 import type { FeedKind, FeedPage, FeedQuery } from "@/lib/utils/feed";
 import type { ProductDTO, TransactionDTO } from "@/types/domain";

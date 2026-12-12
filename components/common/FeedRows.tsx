@@ -1,9 +1,8 @@
 "use client";
-import { deactivateProductAction } from "@/app/actions/products";
 import { cancelTransactionAction } from "@/app/actions/transactions";
 import { ConfirmSubmit } from "@/components/common/ConfirmSubmit";
 import { Badge } from "@/components/ui/Badge";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 import { formatDate, formatKRW } from "@/lib/utils/format";
 import type { ProductDTO, TransactionDTO } from "@/types/domain";
 
@@ -15,25 +14,6 @@ function Actions({ root, kind, id }: { root: string; kind: "sale" | "purchase"; 
       <ConfirmSubmit title="이 거래를 취소할까요?" message="취소한 거래는 다시 정상으로 되돌릴 수 없어요. 등록 제품 거래라면 재고가 다시 계산돼요." confirmLabel="거래 취소">취소</ConfirmSubmit>
     </form>
   </div>;
-}
-
-export function ProductRows({ items }: { items: ProductDTO[] }) {
-  return <div className="table-wrap"><table>
-    <thead><tr><th scope="col">제품</th><th scope="col">브랜드 / 규격</th><th scope="col">색상</th><th scope="col">전체 재고</th><th scope="col">본사/내 원가</th><th scope="col">판매가</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead>
-    <tbody>{items.map((product) => <tr key={product.id} className={product.isActive ? undefined : "off"}>
-      <td className="text"><strong>{product.name}</strong></td>
-      <td className="text">{product.brand}<small>{product.specification}</small></td>
-      <td className="num">{product.variants.length}개</td>
-      <td className="num">{product.totalStock}개</td>
-      <td className="num">{formatKRW(product.headOfficeCost)}<small>{formatKRW(product.purchaseCost)}</small></td>
-      <td className="num">{formatKRW(product.defaultSalePrice)}</td>
-      <td className="center"><Badge tone={product.isActive ? "success" : "neutral"}>{product.isActive ? "활성" : "비활성"}</Badge></td>
-      <td className="center"><div className="row-actions">
-        <ButtonLink variant="secondary" size="M" href={`/products/${product.id}/edit`}>수정</ButtonLink>
-        {product.isActive && <form action={deactivateProductAction}><input name="id" type="hidden" value={product.id}/><Button type="submit" variant="danger" size="M">비활성화</Button></form>}
-      </div></td>
-    </tr>)}</tbody>
-  </table></div>;
 }
 
 function TypeBadge({ transaction }: { transaction: TransactionDTO }) {

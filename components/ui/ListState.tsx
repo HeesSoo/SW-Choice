@@ -24,6 +24,18 @@ export function ListSkeleton({ columns = 6, rows = 5 }: { columns?: number; rows
   </div>;
 }
 
+/** 표·카드 모양 첫 로딩(S-04 23:597, S-05 24:942). PC는 머리글이 있는 표, 모바일은 카드 2장. */
+export function TableSkeleton({ headers, rows = 5, cards = 2 }: { headers: string[]; rows?: number; cards?: number }) {
+  return <>
+    <div className="table-wrap pc-only" aria-hidden="true"><table>
+      <thead><tr>{headers.map(head => <th scope="col" key={head}>{head}</th>)}</tr></thead>
+      <tbody>{Array.from({ length: rows }, (_, row) => <tr key={row}>{headers.map((_, col) => <td key={col}><span className="sk" /></td>)}</tr>)}</tbody>
+    </table></div>
+    <ul className="cards" aria-hidden="true">{Array.from({ length: cards }, (_, card) => <li className="mcard" key={card}><span className="sk" /><span className="sk big" /><span className="sk" /></li>)}</ul>
+    <div className="list-footer"><Spinner label="불러오는 중…" /></div>
+  </>;
+}
+
 export type ListFooterState = "more" | "loading" | "end" | "error";
 
 /** 목록 아래쪽(Figma S-05 마지막 24:1234 · 추가 조회 오류 24:1453). 20개씩 이어 불러오기. */
