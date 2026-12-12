@@ -36,6 +36,7 @@ const DB_NAME = "swchoiceDevLocalApi";
 const MARKER = "__localApiCheck";
 let client: MongoClient;
 let db: Db;
+let owned = false; // 소유 확인을 통과해야만 정리 단계에서 DB를 지운다(#59).
 
 const form = (fields: Record<string, unknown>) => {
   const data = new FormData();
@@ -68,6 +69,7 @@ describe.skipIf(!enabled)("로컬 DB Server Action 통합 확인 (#56)", () => {
     db = client.db(DB_NAME);
     const existing = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name);
     if (existing.length && !existing.includes(MARKER)) throw new Error(`${DB_NAME}에 이 테스트가 만들지 않은 데이터가 있어 멈춥니다.`);
+    owned = true;
     await db.dropDatabase();
     await db.collection(MARKER).insertOne({ createdAt: new Date() });
     // scripts/create-indexes.mjs와 같은 고유 인덱스(색상 중복 방지)를 이 DB에만 만든다.
@@ -78,7 +80,7 @@ describe.skipIf(!enabled)("로컬 DB Server Action 통합 확인 (#56)", () => {
     process.env.LOGIN_ID = "local-tester";
     process.env.LOGIN_PASSWORD = "local-password";
   });
-  afterAll(async () => { await db?.dropDatabase(); await client?.close(); });
+  afterAll(async () => { if (owned) await db.dropDatabase(); await client?.close(); });
 
   it("1. 로그인: 빈 값·틀린 값은 거부, 맞으면 세션 쿠키를 만들고 대시보드로 보낸다 — REQ-02", async () => {
     expect((await run(() => loginAction({}, form({ loginId: "", password: "" })))).result).toEqual({ error: "아이디와 비밀번호를 입력해 주세요." });
