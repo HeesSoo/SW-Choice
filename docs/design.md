@@ -71,14 +71,16 @@ Figma 변수는 `SW Choice / Foundations` 컬렉션, Light 모드 1개다. Codex
 | Figma 텍스트 스타일 (`SW Choice/…`) | 크기 / 굵기 / 줄 높이 | 용도 |
 | --- | --- | --- |
 | Title | 30 / Bold / 130% | 화면 제목 |
-| Heading | 20 / Bold | 카드·섹션 제목 |
-| Metric | 32 / Bold | 요약 숫자 (재고 수, 금액) |
+| Heading | 20 / Bold / 160% | 카드·섹션 제목 |
+| Metric | 32 / Bold / 130% | 요약 숫자 (재고 수, 금액) |
 | Display ★ | 40 / Bold / 130% | 문서·시트 제목 (앱 화면에는 쓰지 않음) |
 | Body | 18 / Regular / 160% | 본문·입력값 |
 | Body Strong ★ | 18 / Bold / 160% | 강조 본문 |
-| Button | 18 / Bold | 버튼 |
-| Label | 16 / Regular | 보조 설명·표 본문 |
+| Button | 18 / Bold / 160% | 버튼 |
+| Label | 16 / Regular / 160% | 보조 설명·표 본문 |
 | Label Strong ★ | 16 / Bold / 150% | 라벨·배지·표 머리글 |
+
+줄 높이는 Figma 텍스트 스타일(노드 [20:99](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-99))의 px 값을 비율로 옮긴 것이다: Title 39px, Heading 32px, Metric 42px, Body·Body Strong·Button 29px, Label 26px. 코드에서는 Tailwind `@theme`의 `--text-<이름>`(유틸리티 `text-title` … `text-label-strong`)과 `--text-<이름>--line-height`로 쓴다(스펙 #22). 16px 미만 글자는 쓰지 않는다.
 
 ### 크기·간격
 
@@ -89,7 +91,7 @@ Figma 변수는 `SW Choice / Foundations` 컬렉션, Light 모드 1개다. Codex
 | --radius | 16px | 카드 |
 | --radiusSm ★ | 12px | 입력·버튼 |
 | --space | 16px | 기본 간격 |
-| gapSm / gapMd / gapLg / gapXl ★ | 8 / 12 / 24 / 32px | 보조 간격 |
+| --gapSm / --gapMd / --gapLg / --gapXl ★ | 8 / 12 / 24 / 32px | 보조 간격 |
 | --pagePad ★ | 40px | PC 본문 바깥 여백 |
 | --sidebar ★ | 240px | PC 왼쪽 메뉴 폭 |
 
