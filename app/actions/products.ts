@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { deactivateProduct, saveProduct } from "@/lib/dal/catalog";
+import { rejectedHref } from "@/lib/utils/feed";
 import { productSchema } from "@/lib/validation/schemas";
 import { invalidState, type FormActionState as ActionState } from "@/lib/validation/errors";
 
@@ -19,6 +20,6 @@ export async function saveProductAction(_: ActionState, formData: FormData): Pro
 export async function deactivateProductAction(formData: FormData) {
   await requireSession();
   try { await deactivateProduct(String(formData.get("id") ?? "")); }
-  catch (error) { const message = error instanceof Error ? error.message : "제품 비활성화에 실패했습니다."; redirect(`/products?error=${encodeURIComponent(message)}`); }
+  catch (error) { const message = error instanceof Error ? error.message : "제품 비활성화에 실패했습니다."; redirect(rejectedHref("/products", String(formData.get("from") ?? ""), message)); }
   revalidatePath("/products"); revalidatePath("/inventory"); revalidatePath("/dashboard");
 }

@@ -39,6 +39,7 @@ export function CancelTransaction({ kind, transaction }: { kind: Kind; transacti
   const router = useRouter();
   const summary = cancelSummary(kind, transaction);
   const action = async (formData: FormData) => {
+    formData.set("from", window.location.search);
     await cancelTransactionAction(formData);
     router.replace(canceledHref(window.location.pathname, window.location.search), { scroll: false });
   };
