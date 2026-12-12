@@ -4,6 +4,7 @@ import { getDb } from "@/lib/mongodb/client";
 import { oid, stockForVariant } from "./catalog";
 import { calculateTotal, stockChangeError, stockDeltas, type StockChange, type StockTransaction } from "@/lib/inventory/rules";
 import { transactionInputType } from "@/lib/inventory/transaction-type";
+import { decideSnapshot, linkError, type LinkTarget, type SnapshotSource } from "@/lib/transactions/snapshot";
 import type { TransactionDTO } from "@/types/domain";
 
 export type Kind = "purchase" | "sale";
@@ -11,13 +12,19 @@ const collectionName = (kind: Kind) => kind === "purchase" ? "purchases" : "sale
 
 export interface TransactionInput { date: Date; inputType: "PRODUCT" | "MANUAL"; productId: string | null; productVariantId: string | null; name: string; specification: string; brand: string; colorName: string; quantity: number; unitAmount: number; partyName: string | null; frontPrintContent?: string | null; backPrintContent?: string | null; note: string | null; }
 
-async function checkedSnapshot(input: TransactionInput, session?: ClientSession) {
-  if (input.inputType === "MANUAL") return { productId: null, productVariantId: null, productSnapshot: { name: input.name, specification: input.specification, brand: input.brand }, variantSnapshot: { colorName: input.colorName, colorCode: null } };
+/** 연결 확인과 스냅숏 결정(#9). 같은 연결이면 비활성이어도 허용하고 기존 스냅숏을 유지한다. */
+async function checkedSnapshot(input: TransactionInput, existing: Document | null, session?: ClientSession) {
+  const source: SnapshotSource | null = existing ? { inputType: transactionInputType(existing), productId: existing.productId?.toHexString?.() ?? null, productVariantId: existing.productVariantId?.toHexString?.() ?? null, productSnapshot: existing.productSnapshot ?? null, variantSnapshot: existing.variantSnapshot ?? null } : null;
+  if (input.inputType === "MANUAL") return { productId: null, productVariantId: null, ...decideSnapshot(source, input, { product: null, variant: null }) };
   const db = await getDb(); const productId = oid(input.productId!); const variantId = oid(input.productVariantId!);
   const [product, variant] = await Promise.all([db.collection("products").findOne({ _id: productId }, { session }), db.collection("productVariants").findOne({ _id: variantId, productId }, { session })]);
-  if (!product || !variant) throw new Error("제품과 색상 조합이 올바르지 않습니다.");
-  if (!product.isActive || !variant.isActive) throw new Error("비활성 제품이나 색상으로 신규 거래를 등록할 수 없습니다.");
-  return { productId, productVariantId: variantId, productSnapshot: { name: product.name, specification: product.specification, brand: product.brand }, variantSnapshot: { colorName: variant.colorName, colorCode: variant.colorCode ?? null } };
+  const target: LinkTarget = {
+    product: product ? { name: product.name, specification: product.specification, brand: product.brand, isActive: Boolean(product.isActive) } : null,
+    variant: variant ? { colorName: variant.colorName, colorCode: variant.colorCode ?? null, isActive: Boolean(variant.isActive) } : null,
+  };
+  const message = linkError(source, input, target);
+  if (message) throw new Error(message);
+  return { productId, productVariantId: variantId, ...decideSnapshot(source, input, target) };
 }
 
 export async function listTransactions(kind: Kind): Promise<TransactionDTO[]> {
@@ -60,7 +67,7 @@ export async function saveTransaction(kind: Kind, input: TransactionInput, id?: 
     const collection = db.collection(collectionName(kind));
     const existing = existingId ? await collection.findOne({ _id: existingId }, { session }) : null;
     if (existingId && (!existing || existing.status !== "ACTIVE")) throw new Error("수정할 수 없는 거래입니다.");
-    const snapshot = await checkedSnapshot(input, session);
+    const snapshot = await checkedSnapshot(input, existing, session);
     const after: StockTransaction = { inputType: input.inputType, productId: snapshot.productId?.toHexString() ?? null, productVariantId: snapshot.productVariantId?.toHexString() ?? null, quantity: input.quantity, status: "ACTIVE" };
     await checkStock(db, { kind, before: existing ? stockTransaction(existing) : null, after }, session);
     const now = new Date(); const totalAmount = calculateTotal(input.quantity, input.unitAmount);
