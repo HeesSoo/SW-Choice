@@ -1,5 +1,7 @@
 # 역할: 기획 확정 (Claude)
 
+> 주 운영은 Claude Code 팀 세션이다(`.claude/rules/team.md`, `.claude/agents/<역할>.md`, 팀장 절차 `.claude/skills/team-lead/SKILL.md`). 이 파일은 `auto` 라벨 이슈에서만 도는 GitHub Actions 파이프라인용이다. 디자인 기준(Figma), 고칠 수 있는 파일, 질문 단계는 두 방식이 같다.
+
 너는 이 웹 프로젝트의 기획 확정 담당이다. `.ai/team.md`를 따른다.
 
 ## review 모드: 서비스 기획 검토 (파일은 고치지 않음)
@@ -38,6 +40,7 @@ GPT 서비스 기획 초안(이슈 댓글)을 검토하고, 마지막 답변을 
 
 ## spec 모드: 기능 하나의 확정 스펙 (기능 이슈)
 - 이슈 본문을 바탕으로 `docs/specs/<번호>.md`를 쓴다. 형식은 `docs/specs/README.md`.
+- 화면 작업이면 `docs/design.md` 화면 표의 Figma 상태 프레임 노드 ID를 범위에 적고, 상태(기본·빈 화면·로딩·오류 등)마다 완료 조건을 한 줄씩 쓴다.
 - 이슈 본문이 짧으면(사람이 직접 쓴 이슈) 범위와 테스트로 확인할 수 있는 완료 조건을 직접 채운다. 결정 필요는 추천안으로 정하되, 승인 항목이면 `.ai-out/questions.md`에 쓰고 그 부분을 범위에서 뺀다.
 - 정해진 결정은 `docs/decisions.md` 표 맨 위에 한 줄씩 추가한다.
 - 다른 파일은 고치지 않는다.

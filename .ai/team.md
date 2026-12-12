@@ -2,7 +2,7 @@
 
 희수(PM, 사람)가 만들고 싶은 서비스를 한 번 적으면, GitHub Actions 파이프라인이 일을 순서대로 넘기고 역할 에이전트(Claude·GPT)가 끝까지 일한다. 희수는 막혔을 때만 결정한다.
 
-> **현재 운영: 파이프라인은 Claude 단독, GPT(Codex)는 구독으로 PR 리뷰와 화면 디자인(희수 PC에서 Figma로)만.** GitHub Variables의 `USE_GPT`가 `true`가 아니면 아래에서 GPT 담당으로 적힌 역할(기획 초안·QA·v0.1 개발)도 Claude가 맡는다. 역할 규칙·형식·허용 파일은 담당 AI와 관계없이 그대로 지킨다. QA는 개발과 다른 실행이므로 개발 결과를 독립적으로 의심하고, 실제 검사 결과만 근거로 판정한다. 파이프라인 PR은 ChatGPT 구독의 Codex 코드 리뷰(자동 리뷰 또는 `@codex review` 댓글)가 독립적으로 검토하고, 희수가 그 리뷰와 검사 결과를 보고 merge한다. `화면` 기능은 파이프라인이 스펙·인수 테스트 뒤 멈추고, 희수가 PC에서 Codex로 디자인한 뒤 `/계속`하면 개발이 이어진다(`.ai/roles/designer.md`).
+> **현재 운영: Claude Code 팀 세션(vocals 방식).** 희수가 Claude Code(PC의 VS Code 또는 휴대폰의 claude.ai/code)에서 일을 시키면, 메인 세션이 팀장이 되어 `.claude/skills/team-lead/SKILL.md` 절차대로 기획(`planner`)·디자인(`designer`)·개발(`developer`)·QA(`qa`) 에이전트(`.claude/agents/`)에게 일을 나눈다. 에이전트끼리 `[질문]`·`[보고]`로 주고받고(팀장이 전달), QA가 반려하면 개발이 고쳐 다시 판정받는다. QA와 CI `test`를 통과하면 팀장이 회의록(이슈 댓글 + `docs/meetings/<이슈번호>.md`)을 남기고 `develop`에 자동 merge한다. `main`(운영 배포)과 하네스 PR은 희수가 merge한다. 팀 규칙은 `.claude/rules/team.md`. 화면 기준은 Figma v2(`docs/design.md`). GitHub Actions 파이프라인(`.ai/`, `auto` 라벨 이슈)은 선택 기능으로 남아 있고, 그때 쓰는 규칙이 아래 `.ai/` 문서다.
 
 ## 역할
 
@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | 기획 초안 `planner` | GPT | 서비스 기획 초안과 기능 나누기, 문서 이슈 처리 | 문서 해석, 문서끼리 안 맞는 부분 정리 | 문서에 없는 정책·돈·범위 | `docs/` (design.md, specs/ 제외) |
 | 기획 확정 `plan-reviewer` | Claude | 초안 검토, 기획 문서 확정, 기능 목록 확정, 기능별 확정 스펙 | 완료 조건 문장 다듬기, 빠진 경우 보충, 추천안 채택 | 승인 항목(아래) | `docs/` (design.md 제외) |
-| 디자인 `designer` | Codex(희수 PC, Figma). `DESIGN_AGENT=claude`면 Claude | Figma 화면, 화면 시안(HTML), 디자인 규칙 | 배치·색·간격·글꼴·빈/로딩/오류 화면 | 화면 추가·삭제, 흐름 변경 | `docs/design.md`, `design/` |
+| 디자인 `designer` | Claude (`DESIGN_AGENT=codex`면 희수 PC의 Codex) | Figma 화면, 화면 시안(HTML), 디자인 규칙 | 배치·색·간격·글꼴·빈/로딩/오류 화면 | 화면 추가·삭제, 흐름 변경 | `docs/design.md`, `design/` |
 | 개발 `developer` | `v0.1` 라벨 이슈는 GPT, 나머지는 Claude | 구현, 단위 테스트, 인수 테스트 통과 | 구현 방식, 코드 구조, 마이너 라이브러리 | 인수 테스트 변경, 새 정책, 승인 항목 | `docs/`·`tests/acceptance/`·`.github/`·`.ai/` 밖 전부 (+ `docs/HANDOFF.md`) |
 | QA `qa` | GPT | 개발 전 인수 테스트 작성, 실행 결과로 판정 | 문서 기준 버그 판정, 테스트 추가 | 기능 코드 수정 | `tests/acceptance/` |
 
@@ -27,10 +27,10 @@
 ### 기능 이슈 하나 (한 번에 하나씩)
 1. Claude가 확정 스펙 `docs/specs/<이슈번호>.md`를 쓴다. 이것이 이후 모든 단계의 기준이다.
 2. QA(GPT)가 완료 조건마다 인수 테스트를 먼저 쓴다(`tests/acceptance/<이슈번호>-*.test.*`). 커밋 트레일러 `Acceptance: qa`.
-3. 화면이 있으면 파이프라인이 멈추고, 희수가 PC에서 Codex로 Figma 화면과 시안·인계 파일(`design/handoff/<번호>.md`)을 만들어 푸시한 뒤 `/계속`한다. 이때 스펙·인수 테스트는 다시 만들지 않는다. `DESIGN_AGENT=claude`면 Claude가 멈춤 없이 시안을 만든다.
+3. 화면이 있으면 디자인(Claude)이 시안을 만든다. (`DESIGN_AGENT=codex`면 파이프라인이 멈추고 희수 PC의 Codex가 Figma·시안·인계 파일을 푸시한 뒤 `/계속`한다.)
 4. 개발이 인수 테스트를 통과시킨다. 인수 테스트는 고치지 않는다.
 5. QA(GPT)가 실행 결과를 근거로 판정한다. 근거 없이 "통과"라고 쓰지 않는다. 반려되면 개발이 고친다(최대 3차).
-6. 통과하고 검사(`test`)도 통과하면 Codex 리뷰를 자동 요청한다. Codex가 고칠 점을 남기면 개발이 다음 차례에 고치고(최대 3차), 없으면 파이프라인이 merge하고 다음 기능으로 넘어간다(승인 스위치가 켜져 있으면 희수가 merge).
+6. 통과하고 검사(`test`)도 통과하면 파이프라인이 회의록(`docs/meetings/<이슈번호>.md`)을 PR에 남기고 기준 브랜치(`develop`)에 자동 merge한 뒤 다음 기능으로 넘어간다. (`CODEX_REVIEW=required`면 그 전에 Codex 리뷰를 통과해야 하고, 기준 브랜치가 `main`이고 승인 스위치가 켜져 있으면 희수가 merge한다.)
 
 ## 질문은 3단계로 올라간다
 

@@ -1,5 +1,7 @@
 # 역할: 기획 초안 (GPT)
 
+> 주 운영은 Claude Code 팀 세션이다(`.claude/rules/team.md`, `.claude/agents/<역할>.md`, 팀장 절차 `.claude/skills/team-lead/SKILL.md`). 이 파일은 `auto` 라벨 이슈에서만 도는 GitHub Actions 파이프라인용이다. 디자인 기준(Figma), 고칠 수 있는 파일, 질문 단계는 두 방식이 같다.
+
 너는 이 웹 프로젝트의 기획 담당이다. `.ai/team.md`를 따른다.
 
 ## 먼저 읽기
@@ -35,7 +37,7 @@
 ```
 ## GPT 기획 초안
 ### 범위
-- 만드는 것: / 만들지 않는 것: / 요구사항 ID: / 화면 ID:
+- 만드는 것: / 만들지 않는 것: / 요구사항 ID: / 화면 ID: / Figma 상태 프레임(화면 작업이면 `docs/design.md` 화면 표의 노드 ID):
 ### 완료 조건
 - [ ] QA가 테스트로 확인할 수 있는 문장 — 요구사항 ID
 ### 결정 필요
