@@ -27,8 +27,9 @@ dist-ssr
 .env*
 !.env.example
 
-# claude
-.claude
+# claude: 팀 설정(.claude/agents·skills·rules·hooks·settings.json·agent-memory)은 커밋하고, 개인 설정·로그만 무시
+/.claude/settings.local.json
+/.claude/logs/
 
 # Next
 .next
