@@ -102,7 +102,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         MAX_FEATURES: ${{ vars.MAX_FEATURES || '0' }}
         MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
-        BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        BASE_BRANCH: ${{ vars.BASE_BRANCH || 'develop' }}
       run: |
         git show "$GITHUB_SHA:.github/scripts/issue-context.sh" > "$RUNNER_TEMP/issue-context.sh"
         mkdir -p .ai-out

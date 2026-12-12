@@ -31,7 +31,7 @@ jobs:
       if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'
       env:
         BASE: ${{ github.event.pull_request.base.sha }}
-        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        DEFAULT_BRANCH: ${{ vars.BASE_BRANCH || 'develop' }}
       run: |
         BASE="${BASE:-$(git merge-base "origin/$DEFAULT_BRANCH" HEAD)}"
         BAD=0
@@ -64,9 +64,9 @@ jobs:
     - name: 프로젝트 검사
       env:
         BASE: ${{ github.event.pull_request.base.sha }}
-        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        DEFAULT_BRANCH: ${{ vars.BASE_BRANCH || 'develop' }}
       run: |
-        # PR은 기준 커밋, 그 밖(push·dispatch)은 기본 브랜치의 검사 설정을 믿는다.
+        # PR은 기준 커밋, 그 밖(push·dispatch)은 기준 브랜치(develop)의 검사 설정을 믿는다.
         TRUSTED="${BASE:-origin/$DEFAULT_BRANCH}"
         git show "$TRUSTED:.github/scripts/orchestrator.py" > "$RUNNER_TEMP/orchestrator.py"
         git show "$TRUSTED:.ai/checks.json" > "$RUNNER_TEMP/checks.json"
