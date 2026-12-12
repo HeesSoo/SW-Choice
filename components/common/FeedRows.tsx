@@ -36,21 +36,6 @@ export function ProductRows({ items }: { items: ProductDTO[] }) {
   </table></div>;
 }
 
-function stockTone(stock: number, threshold: number) {
-  return stock === 0 ? { tone: "danger" as const, label: "품절" } : stock <= threshold ? { tone: "warning" as const, label: "부족" } : { tone: "success" as const, label: "정상" };
-}
-
-export function InventoryRows({ items }: { items: ProductDTO[] }) {
-  return <div className="inventory-grid">{items.map((product) => <article className="panel inventory-card" key={product.id}>
-    <div className="section-title"><div><h2>{product.name}</h2><p>{product.brand} · {product.specification}</p></div><strong className="total-stock">전체 {product.totalStock}개</strong></div>
-    <div className="variant-stock">{product.variants.map((variant) => {
-      const stock = variant.stock ?? 0;
-      const status = stockTone(stock, variant.lowStockThreshold);
-      return <div key={variant.id}><span className="color-chip" style={{ backgroundColor: variant.colorCode ?? "var(--disabledBg)" }}/><span>{variant.colorName}{!variant.isActive && " (비활성)"}</span><strong>{stock}개</strong><Badge tone={status.tone}>{status.label}</Badge></div>;
-    })}</div>
-  </article>)}</div>;
-}
-
 function TypeBadge({ transaction }: { transaction: TransactionDTO }) {
   return <Badge tone={transaction.inputType === "PRODUCT" ? "info" : "neutral"}>{transaction.inputType === "PRODUCT" ? "등록" : "직접"}</Badge>;
 }

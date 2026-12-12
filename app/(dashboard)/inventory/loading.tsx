@@ -1,5 +1,5 @@
-import { ListSkeleton } from "@/components/ui/ListState";
+import { InventorySkeleton } from "@/components/inventory/InventoryState";
 
 export default function Loading() {
-  return <ListSkeleton columns={4} rows={5}/>;
+  return <InventorySkeleton />;
 }
