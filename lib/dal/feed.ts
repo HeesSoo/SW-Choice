@@ -1,7 +1,7 @@
 import "server-only";
 import type { Document } from "mongodb";
 import { getDb } from "@/lib/mongodb/client";
-import { currentSeoulMonthRange } from "@/lib/utils/date";
+import { transactionPeriodRange } from "@/lib/utils/date";
 import { escapeSearch, feedPage, FEED_SIZE, validOffset, type FeedKind, type FeedQuery } from "@/lib/utils/feed";
 import type { ProductDTO, TransactionDTO } from "@/types/domain";
 import { registeredTransactionMatch, manualTransactionMatch, transactionInputType } from "@/lib/inventory/transaction-type";
@@ -65,7 +65,6 @@ export async function transactionFeed(kind: "sales" | "purchases", query: FeedQu
   const db = await getDb();
   const dateField = kind === "sales" ? "soldAt" : "purchasedAt";
   const partyField = kind === "sales" ? "customerName" : "supplierName";
-  const defaults = currentSeoulMonthRange();
   const match: Document = {};
   for (const [param, field] of [["search", "productSnapshot.name"], ["party", partyField], ["color", "variantSnapshot.colorName"]]) {
     if (query[param]) match[field] = { $regex: escapeSearch(query[param]!), $options: "i" };
@@ -74,13 +73,10 @@ export async function transactionFeed(kind: "sales" | "purchases", query: FeedQu
   if (query.status) match.status = query.status;
   if (query.type === "PRODUCT") Object.assign(match, registeredTransactionMatch());
   else if (query.type === "MANUAL") Object.assign(match, manualTransactionMatch());
+  const period = transactionPeriodRange(query);
   const dates: Document = {};
-  const start = query.start ?? defaults.start;
-  const end = query.end ?? defaults.end;
-  for (const value of [start, end]) if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)))) throw new Error("날짜를 확인해 주세요.");
-  if (start) dates.$gte = new Date(`${start}T00:00:00.000Z`);
-  if (end) dates.$lt = new Date(Date.parse(`${end}T00:00:00.000Z`) + 86400000);
-  if (start && end && start > end) throw new Error("조회 시작일이 종료일보다 늦습니다.");
+  if (period.start) dates.$gte = period.start;
+  if (period.end) dates.$lt = period.end;
   if (Object.keys(dates).length) match[dateField] = dates;
   const docs = await db.collection(kind).find(match).sort({ [dateField]: -1, _id: -1 }).skip(offset).limit(FEED_SIZE + 1).toArray();
   const items: TransactionDTO[] = docs.map(d => ({ id: d._id.toHexString(), date: d[dateField].toISOString(), inputType: transactionInputType(d), productId: d.productId?.toHexString() ?? null,
