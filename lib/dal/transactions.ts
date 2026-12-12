@@ -27,14 +27,9 @@ async function checkedSnapshot(input: TransactionInput, existing: Document | nul
   return { productId, productVariantId: variantId, ...decideSnapshot(source, input, target) };
 }
 
-/** 거래 문서 → 화면용 DTO. 목록·단건·대시보드 최근 거래가 같이 쓴다. */
+/** 거래 문서 → 화면용 DTO. 단건 조회와 대시보드 최근 거래가 같이 쓴다. */
 export function toTransactionDTO(kind: Kind, d: Document): TransactionDTO {
   return { id: d._id.toHexString(), date: (d[kind === "purchase" ? "purchasedAt" : "soldAt"] as Date).toISOString(), inputType: transactionInputType(d), productId: d.productId?.toHexString() ?? null, productVariantId: d.productVariantId?.toHexString() ?? null, productSnapshot: d.productSnapshot, variantSnapshot: d.variantSnapshot, quantity: d.quantity, unitAmount: d[kind === "purchase" ? "unitCost" : "unitPrice"], totalAmount: d.totalAmount, partyName: d[kind === "purchase" ? "supplierName" : "customerName"] ?? null, frontPrintContent: d.frontPrintContent ?? null, backPrintContent: d.backPrintContent ?? null, note: d.note ?? null, status: d.status };
-}
-
-export async function listTransactions(kind: Kind): Promise<TransactionDTO[]> {
-  const docs = await (await getDb()).collection(collectionName(kind)).find({}).sort(kind === "purchase" ? { purchasedAt: -1 } : { soldAt: -1 }).toArray();
-  return docs.map((d) => toTransactionDTO(kind, d));
 }
 
 /** 이슈 #10: ID 하나만 조회. 잘못된 ID면 DB를 부르지 않고 null. */
