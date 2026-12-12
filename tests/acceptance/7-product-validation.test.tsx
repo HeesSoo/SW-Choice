@@ -80,7 +80,9 @@ describe("#7 한국어 오류와 fieldErrors — REQ-10", () => {
     expect(state.fieldErrors).toEqual({ name: "제품명은 필수입니다.", brand: "브랜드는 필수입니다.", "variants.0.colorName": "색상명은 필수입니다." });
     expect(invalidState(fail(productSchema, null)).fieldErrors).toHaveProperty("_form");
     for (const file of ["app/actions/products.ts", "app/actions/transactions.ts"]) expect(read(file)).toMatch(/invalidState\(parsed\.error\)/);
-    expect(read("app/actions/auth.ts")).toMatch(/fieldErrors\?: Record<string, string>/);
+    // 로그인 Action(auth.ts)은 #27 인수 테스트가 그대로 두게 하므로, 저장 Action 결과 타입은 lib/validation/errors.ts에 둔다.
+    expect(read("lib/validation/errors.ts")).toMatch(/FormActionState = \{ error\?: string; success\?: string; fieldErrors\?: FieldErrorMap \}/);
+    for (const file of ["app/actions/products.ts", "app/actions/transactions.ts"]) expect(read(file)).toMatch(/FormActionState/);
   });
   it("매입·매출 폼이 서버 fieldErrors를 칸 오류로 받는다(error만 있으면 기존대로 failed)", () => {
     expect(transactionStatus({ error: "수량은 1 이상의 정수로 입력해 주세요.", fieldErrors: { quantity: "수량은 1 이상의 정수로 입력해 주세요." } }))
