@@ -10,8 +10,9 @@ description: 희수(PM)의 기능 요청·버그·퍼블리싱 작업을 기획�
 ## 0. 세션 시작
 
 1. `git fetch origin` 후 `develop` 최신 상태를 확인한다. 작업 브랜치는 항상 `origin/develop`에서 딴다. `main`에서 작업하지 않는다.
-2. 열린 이슈·PR을 본다(`gh`가 없으면 GitHub 커넥터 `list_issues`·`list_pull_requests`, 저장소 `HeesSoo/SW-Choice`). 이어 할 일이 있으면 그것부터 한다.
+2. 열린 이슈·PR을 본다(GitHub 커넥터 `list_issues`·`list_pull_requests`, 없으면 `gh api`. 저장소 `HeesSoo/SW-Choice`). 이어 할 일이 있으면 그것부터 한다. 이슈의 회의록 댓글과 브랜치가 이전 세션에서 어디까지 했는지 알려 준다.
 3. `docs/decisions.md` 최근 결정을 훑는다.
+4. **클라우드 세션**(세션 시작 맥락에 `[클라우드 세션]`이 있거나 claude.ai/code·루틴·Claude Duet에서 시작함)이면 `.claude/rules/team.md` "클라우드 세션" 절을 따른다. GitHub 작업은 그 표의 커넥터나 `gh api`로 한다(`gh pr`·`gh issue`는 막혀 있다). 루틴 지시문(`.claude/routines/*.md`)으로 시작했으면 그 지시문이 정한 이슈 하나만 한다.
 
 ## 1. 접수
 
@@ -28,6 +29,7 @@ description: 희수(PM)의 기능 요청·버그·퍼블리싱 작업을 기획�
    (기획이 채운다)
    ```
 3. 큰 요청은 이슈 여러 개로 나눈다. 한 이슈는 PR 하나로 리뷰할 수 있는 크기(화면 1~2개)로 한다. 순서가 있으면 본문에 `선행: #번호`를 적는다.
+   - 클라우드 루틴이 하나씩 이어서 하게 하려면 `팀대기` 라벨을 붙이고 본문 맨 위에 `순서: <숫자>` 줄을 적는다. 루틴(`.claude/routines/next-issue.md`)이 선행 이슈가 모두 닫힌 것 중 순서가 가장 작은 이슈 하나를 집는다.
 4. PM에게 한 줄로 알린다: 이슈 링크와 진행 순서.
 
 ## 2. 역할 순서
@@ -103,8 +105,18 @@ QA가 실행 결과를 근거로 완료 조건을 모두 통과로 판정하면 
 2. **하네스 PR이면 멈춘다**: `.claude/`·`.github/`·`.ai/`·`CLAUDE.md`·`AGENTS.md`가 바뀌었으면 `harness` 라벨을 붙이고 희수에게 묻는다(승인 항목).
 3. **회의록 파일**: 단계 회의록 댓글을 모아 `docs/meetings/<이슈번호>.md`로 쓴다(이슈 제목, 단계별 회의록, QA 판정표 요약, PR 링크, PM 질문 합계). 이슈 브랜치에 커밋·push한다.
 4. **에이전트 메모리**: [보고]의 `메모리` 줄을 Bash로 `.claude/agent-memory/<에이전트>/MEMORY.md`에 덧붙여(`printf '%s\n' '- …' >> …`) 같은 커밋에 넣는다. `.claude/` 아래는 Edit·Write 도구로 고치지 않는다.
-5. **ready + CI**: PR을 ready로 바꾼다. 그 **뒤에** 시작된 CI `test`가 끝나 통과했는지 확인한다(`gh pr checks <번호> --watch`, 없으면 커넥터 `pull_request_read`의 check runs). 실패하면 개발 에이전트를 깨워 고친다(7장과 같이 센다).
-6. **merge**: `develop`에 squash merge하고 이슈 브랜치를 지운다(`gh pr merge <번호> --squash --delete-branch`, 없으면 커넥터 `merge_pull_request` merge_method `squash`). 이슈를 닫는다(`Closes #<번호>`가 PR 본문에 있으면 develop이 기본 브랜치가 아닐 때는 자동으로 닫히지 않으므로 직접 닫는다).
+5. **ready + CI**: PR을 ready로 바꾼다. 그 **뒤에** 시작된 CI `test`가 끝나 통과했는지 확인한다(커넥터 `pull_request_read`의 check runs, PC에 `gh`가 있으면 `gh pr checks <번호> --watch`, 클라우드는 team.md 표). 실패하면 개발 에이전트를 깨워 고친다(7장과 같이 센다).
+   - **Codex 리뷰(있을 때만)**: ChatGPT Codex 자동 리뷰가 켜져 있으면 PR에 Codex 봇 리뷰가 달린다(OpenAI 서버에서 돌아 PC가 필요 없다. 기준은 `AGENTS.md` Code Review Rules). CI를 기다리는 동안 달린 Codex 리뷰가 있으면 읽고, 심각도 높음·P0·P1 지적은 `[QA 반려]`처럼 같은 개발 에이전트에게 넘긴다(7장 반려 횟수에 센다). 중간·낮음은 회의록에 남기고 판단은 QA에게 묻는다. Codex 리뷰를 기다리느라 merge를 미루지는 않는다.
+6. **merge**: `develop`에 squash merge하고 이슈 브랜치를 지운다(커넥터 `merge_pull_request` merge_method `squash`, PC에 `gh`가 있으면 `gh pr merge <번호> --squash --delete-branch`, 클라우드는 team.md 표의 `gh api`). 이슈를 닫는다(`Closes #<번호>`가 PR 본문에 있어도 develop이 기본 브랜치가 아니면 자동으로 닫히지 않으므로 직접 닫는다).
 7. **PM 보고**: PR 링크, 완료 조건 통과 수/전체 수, 회의록 파일, 남은 결정, 다음 이슈.
 
 여러 이슈를 받았으면 다음 이슈로 넘어가 1장부터 반복한다. 다음 이슈 브랜치는 merge된 최신 `origin/develop`에서 딴다.
+
+## 9. 클라우드 세션을 끝낼 때
+
+컨테이너는 세션이 끝나면 사라지므로, 끝내기 전에(완료든 멈춤이든) 다음을 한다.
+
+1. 이슈 브랜치의 커밋이 모두 push됐는지 확인한다(`git status`, `git log origin/<브랜치>..HEAD`가 비어 있어야 한다).
+2. 이슈에 이번 세션 회의록 댓글을 남긴다: 어디까지 했는지, 다음 세션이 이어 할 일, 에이전트별 마지막 결과, `PM 질문: n건`. 다음 세션의 에이전트는 새로 띄우므로 이 댓글이 인계 기록이다.
+3. 라벨을 정리한다: 끝났으면 `진행중`을 뗀다. PM 답을 기다리면 `needs-pm`을 붙이고 `진행중`을 뗀다.
+4. PM 보고(루틴이면 세션 마지막 답변)에 위 내용을 한 번 더 짧게 적는다.

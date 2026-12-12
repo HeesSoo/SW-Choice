@@ -97,6 +97,31 @@
 
 ## 외부 도구
 
-- GitHub: 이슈, PR, 리뷰 댓글로 일을 주고받는다. `gh`가 있으면 `gh`, 없으면 claude.ai GitHub 커넥터(`mcp__claude_ai_github__*`)를 쓴다. 저장소 `HeesSoo/SW-Choice`.
+- GitHub: 이슈, PR, 리뷰 댓글로 일을 주고받는다. claude.ai GitHub 커넥터(`mcp__claude_ai_github__*`)가 있으면 커넥터, 없으면 `gh`를 쓴다(클라우드 세션은 아래 표). 저장소 `HeesSoo/SW-Choice`.
 - Figma: claude.ai Figma 커넥터(`mcp__claude_ai_Figma__*`). 파일 도구를 쓰기 전에 `create_session`을 한 번 부르고 받은 sessionId를 이어 쓴다. 코드로 옮길 때는 `get_design_context` 결과를 그대로 붙이지 않고 이 프로젝트의 컴포넌트·토큰으로 바꾼다.
 - MongoDB: 운영 DB에 손대지 않는다.
+
+## 클라우드 세션 (claude.ai/code · 루틴 · Claude Duet)
+
+PC 대신 클라우드 컨테이너에서 팀을 돌릴 때 달라지는 점이다. 세션 시작 훅(`.claude/hooks/session-start.mjs`)이 클라우드(`CLAUDE_CODE_REMOTE=true`)를 알아채고 같은 내용을 맥락으로 넣는다.
+
+- **저장소는 SW-Choice 하나만** 붙인다. 저장소가 여럿인 세션에서는 `.claude/settings.json` 훅이 로드되지 않아 역할 범위·push·merge 차단이 꺼진다.
+- **결과는 push해야 남는다.** 컨테이너는 세션이 끝나면 사라진다. 커밋은 이슈 브랜치(`feat/<번호>-…` 등)에 push한다. `main`·`develop` 직접 push는 훅이 막는다. 루틴은 지시가 없으면 `claude/…` 브랜치에 push하므로, 루틴 지시문(`.claude/routines/`)에 브랜치 규칙을 적어 둔다.
+- **세션 하나 = 이슈 하나**를 기본으로 한다. 세션이 길어지면 끊길 수 있고, 다음 세션은 이슈 댓글(회의록)과 브랜치로 이어 간다.
+- **사람 승인 대기가 없다.** 루틴은 승인 창 없이 돈다. PM 질문이 생기면 이슈에 질문 댓글 + `needs-pm` 라벨을 남기고 그 이슈는 멈춘다(다른 이슈로 넘어가지 않는다).
+- `.env.local`이 없다. DB가 필요한 테스트는 건너뛰어지고 `npm run dev` 화면 확인은 못 할 수 있다 → "화면 확인 못 함"으로 적는다. 운영 DB 값을 환경 변수에 넣지 않는다.
+- Figma·GitHub 커넥터는 claude.ai 설정의 커넥터를 쓴다. 루틴은 만들 때 커넥터 목록에 GitHub·Figma를 넣어야 쓸 수 있다.
+
+GitHub 프록시는 `gh pr`·`gh issue`·GraphQL을 막고 `gh api`(REST)만 통과시킨다. GitHub 커넥터가 있으면 커넥터를 먼저 쓰고, 없으면 아래 `gh api`를 쓴다(`R=repos/HeesSoo/SW-Choice`). 훅이 `gh api`의 merge·보호 브랜치 변경·PR 기준 브랜치도 `gh pr merge`·`git push`와 같은 기준으로 검사한다.
+
+| 할 일 | 커넥터 | `gh api` |
+| --- | --- | --- |
+| 이슈 만들기 | `issue_write` (create) | `gh api $R/issues -f title='…' -F body=@본문.md -f 'labels[]=화면'` |
+| 이슈·PR 댓글 | `add_issue_comment` | `gh api $R/issues/<번호>/comments -F body=@댓글.md` |
+| 라벨 붙이기·떼기 | `issue_write` (update, labels) | `gh api $R/issues/<번호>/labels -f 'labels[]=진행중'` / `gh api -X DELETE $R/issues/<번호>/labels/진행중` |
+| 이슈 닫기 | `issue_write` (state closed) | `gh api -X PATCH $R/issues/<번호> -f state=closed -f state_reason=completed` |
+| draft PR 열기 | `create_pull_request` (draft) | `gh api $R/pulls -f title='…' -f head=<브랜치> -f base=develop -F draft=true -F body=@본문.md` |
+| PR ready로 바꾸기 | `update_pull_request` (draft false) | REST에 없다(GraphQL 전용). 커넥터가 없으면 세션 안내에 나온 방법을 쓰고, 그것도 없으면 PR을 draft 없이 열고 제목 앞에 `[작업 중]`을 붙였다가 merge 전에 뗀다 |
+| CI 결과 보기 | `pull_request_read` (check runs) | `gh api $R/commits/<sha>/check-runs --jq '.check_runs[] \| {name,status,conclusion}'`. PR 구독 도구(`subscribe_pr_activity`)가 있으면 구독해 결과를 받고 `sleep` 반복으로 기다리지 않는다 |
+| merge (팀장만) | `merge_pull_request` (squash) | `gh api -X PUT $R/pulls/<번호>/merge -f merge_method=squash -f sha=<검사한 sha>` |
+| 브랜치 지우기 | — | `gh api -X DELETE $R/git/refs/heads/<브랜치>`. 막히면 남겨 두고 PM 보고에 적는다 |
