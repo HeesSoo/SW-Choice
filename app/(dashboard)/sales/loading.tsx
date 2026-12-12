@@ -1,5 +1,5 @@
-import { ListSkeleton } from "@/components/ui/ListState";
+import { TransactionsSkeleton } from "@/components/transactions/TransactionState";
 
 export default function Loading() {
-  return <ListSkeleton columns={9} rows={5}/>;
+  return <TransactionsSkeleton kind="sale" />;
 }
