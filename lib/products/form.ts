@@ -104,6 +104,8 @@ export function checkProductForm(values: ProductFormValues): { ok: true; payload
   const payload = serializeProductForm(values);
   const parsed = productSchema.safeParse(payload);
   const issues: IssueLike[] = parsed.success ? [] : parsed.error.issues.map(issue => ({ path: issue.path, message: issue.message }));
+  // 서버는 빈 초기 재고를 0으로 받지만(#7), 화면에서는 초기 재고를 꼭 입력하게 둔다(#31).
+  values.variants.forEach((row, index) => { if (numberField(row.openingStock) === undefined) issues.push({ path: ["variants", index, "openingStock"], message: FORM_MESSAGES.required }); });
   const colors = payload.variants.map(row => normalizeColor(row.colorName)).filter(Boolean);
   if (new Set(colors).size !== colors.length && !issues.some(issue => issue.path.join(".") === "variants")) issues.push({ path: ["variants"], message: "같은 색상명을 중복 등록할 수 없습니다." });
   if (!issues.length) return { ok: true, payload };
@@ -120,12 +122,12 @@ export function statusFromAction(state: { error?: string; fieldErrors?: Record<s
   return { kind: "idle" };
 }
 
-export function toFormValues(product?: { productCode: string | null; name: string; brand: string; specification: string; headOfficeCost: number; purchaseCost: number; defaultSalePrice: number; isActive: boolean; variants: { id: string; colorName: string; openingStock: number; lowStockThreshold: number; isActive: boolean }[] }): ProductFormValues {
+export function toFormValues(product?: { productCode: string | null; name: string; brand: string; specification: string; headOfficeCost: number; purchaseCost: number; defaultSalePrice: number; isActive: boolean; variants: { id: string; colorName: string; colorCode?: string | null; sku?: string | null; openingStock: number; lowStockThreshold: number; isActive: boolean }[] }): ProductFormValues {
   if (!product) return { productCode: null, name: "", brand: "", specification: "", headOfficeCost: "", purchaseCost: "", defaultSalePrice: "", isActive: true, variants: [blankVariant()] };
   return {
     productCode: product.productCode, name: product.name, brand: product.brand, specification: product.specification,
     headOfficeCost: String(product.headOfficeCost), purchaseCost: String(product.purchaseCost), defaultSalePrice: String(product.defaultSalePrice), isActive: product.isActive,
-    // 기존 동작 그대로: 저장할 때 색상 코드·SKU는 보내지 않는다(#7에서 다시 본다).
-    variants: product.variants.map(variant => ({ id: variant.id, colorName: variant.colorName, openingStock: String(variant.openingStock), lowStockThreshold: String(variant.lowStockThreshold), isActive: variant.isActive, colorCode: null, sku: null })),
+    // 이슈 #7: 화면에 없는 기존 색상 코드·SKU는 그대로 들고 있다가 보낸다(저장 때 지워지지 않게).
+    variants: product.variants.map(variant => ({ id: variant.id, colorName: variant.colorName, openingStock: String(variant.openingStock), lowStockThreshold: String(variant.lowStockThreshold), isActive: variant.isActive, colorCode: variant.colorCode ?? null, sku: variant.sku ?? null })),
   };
 }

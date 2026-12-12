@@ -66,5 +66,13 @@ export async function saveProduct(input: ProductInput, id?: string) {
 
 export async function deactivateProduct(id: string) {
   const db = await getDb(); const now = new Date(); const productId = oid(id);
-  await Promise.all([db.collection("products").updateOne({ _id: productId }, { $set: { isActive: false, updatedAt: now } }), db.collection("productVariants").updateMany({ productId }, { $set: { isActive: false, updatedAt: now } })]);
+  // 이슈 #7: 제품과 모든 색상을 한 트랜잭션으로 바꾼다(하나라도 실패하면 아무것도 바뀌지 않는다).
+  const session = db.client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const result = await db.collection("products").updateOne({ _id: productId }, { $set: { isActive: false, updatedAt: now } }, { session });
+      if (!result.matchedCount) throw new Error("제품을 찾을 수 없습니다.");
+      await db.collection("productVariants").updateMany({ productId }, { $set: { isActive: false, updatedAt: now } }, { session });
+    });
+  } finally { await session.endSession(); }
 }
