@@ -18,3 +18,8 @@ export function rejectedHref(path: string, from: string, message: string) {
   params.set("error", message);
   return `${path}?${[...params].map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&")}`;
 }
+
+/** 검색 카드 key. 같은 화면에서 조회 조건만 바뀌어도(조건 초기화 등) 처음 값만 쓰는 입력 칸이 새 조건으로 다시 그려지게 한다(#59). */
+export function filterKey(query: FeedQuery) {
+  return "q:" + Object.keys(query).filter((name) => query[name]).sort().map((name) => `${name}=${query[name]}`).join("&");
+}

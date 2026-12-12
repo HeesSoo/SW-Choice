@@ -3,7 +3,7 @@ import { CalendarInput } from "@/components/common/CalendarInput";
 import { Combobox } from "@/components/common/Combobox";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
-import type { FeedQuery } from "@/lib/utils/feed";
+import { filterKey, type FeedQuery } from "@/lib/utils/feed";
 
 export const TRANSACTION_STATUS_OPTIONS = [{ value: "", label: "전체" }, { value: "ACTIVE", label: "정상" }, { value: "CANCELED", label: "취소" }];
 export const TRANSACTION_TYPE_OPTIONS = [{ value: "", label: "전체" }, { value: "PRODUCT", label: "등록 제품" }, { value: "MANUAL", label: "직접 입력" }];
@@ -16,7 +16,7 @@ export function TransactionFilters({ kind, query, brands }: { kind: Kind; query:
   const root = sale ? "sales" : "purchases";
   const party = sale ? "고객" : "거래처";
   const id = (name: string) => `${root}-${name}`;
-  return <form className="card search-card" aria-label="검색과 필터">
+  return <form key={filterKey(query)} className="card search-card" aria-label="검색과 필터">
     <div className="grid g4">
       <div className="field"><label htmlFor={id("start")}>기간 시작</label><CalendarInput id={id("start")} name="start" defaultValue={query.start} placeholder="시작일" /></div>
       <div className="field"><label htmlFor={id("end")}>기간 끝</label><CalendarInput id={id("end")} name="end" defaultValue={query.end} placeholder="종료일" /></div>

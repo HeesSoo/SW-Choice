@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { Segmented } from "@/components/ui/Segmented";
-import type { FeedQuery } from "@/lib/utils/feed";
+import { filterKey, type FeedQuery } from "@/lib/utils/feed";
 
 export const STOCK_OPTIONS = [{ value: "", label: "전체" }, { value: "low", label: "부족만" }, { value: "out", label: "품절만" }];
 export const ACTIVE_OPTIONS = [{ value: "", label: "전체 제품" }, { value: "true", label: "활성 제품" }, { value: "false", label: "비활성 제품" }];
@@ -17,7 +17,7 @@ export function StockLegend() {
 
 /** S-04 검색·필터 카드. 검색 버튼은 글자 폭으로 줄 끝에 둔다. */
 export function InventoryFilters({ query, brands }: { query: FeedQuery; brands: string[] }) {
-  return <form className="card search-card" aria-label="검색과 필터">
+  return <form key={filterKey(query)} className="card search-card" aria-label="검색과 필터">
     <div className="grid g5">
       <TextField id="inventory-search" name="search" label="검색어" placeholder="제품 이름·색상" defaultValue={query.search ?? ""} />
       <div className="field"><label htmlFor="inventory-brand">브랜드</label><Combobox id="inventory-brand" name="brand" defaultValue={query.brand ?? ""} options={[{ value: "", label: "전체 브랜드" }, ...brands.map(brand => ({ value: brand, label: brand }))]} /></div>

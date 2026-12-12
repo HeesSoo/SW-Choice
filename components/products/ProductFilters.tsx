@@ -2,14 +2,14 @@
 import { Combobox } from "@/components/common/Combobox";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
-import type { FeedQuery } from "@/lib/utils/feed";
+import { filterKey, type FeedQuery } from "@/lib/utils/feed";
 
 export const PRODUCT_ACTIVE_OPTIONS = [{ value: "", label: "전체" }, { value: "true", label: "활성" }, { value: "false", label: "비활성" }];
 export const PRODUCT_SORT_OPTIONS = [{ value: "name", label: "제품명순" }, { value: "stock", label: "재고 많은 순" }];
 
 /** S-05 검색 카드. 이름·값은 기존(search·brand·active·sort) 그대로. */
 export function ProductFilters({ query, brands }: { query: FeedQuery; brands: string[] }) {
-  return <form className="card search-card" aria-label="검색과 필터">
+  return <form key={filterKey(query)} className="card search-card" aria-label="검색과 필터">
     <div className="grid g5">
       <TextField id="product-search" name="search" label="제품 이름" placeholder="제품 이름으로 검색" defaultValue={query.search ?? ""} />
       <div className="field"><label htmlFor="product-brand">브랜드</label><Combobox id="product-brand" name="brand" defaultValue={query.brand ?? ""} options={[{ value: "", label: "전체 브랜드" }, ...brands.map(brand => ({ value: brand, label: brand }))]} /></div>
