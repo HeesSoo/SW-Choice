@@ -84,7 +84,11 @@ describe("5 인증 로직 그대로 (REQ-02)", () => {
     expect(src).toContain("useActionState(loginAction");
     expect(src).toContain("LoginView");
   });
-  it("auth.ts·session.ts 변경 없음(이슈 브랜치에서)", () => {
+  it("auth.ts·session.ts 변경 없음(#27 이슈 브랜치에서)", () => {
+    // #27 범위의 보호다. #11처럼 인증 코드를 맡은 이슈 브랜치에서는 돌지 않는다.
+    let branch = process.env.GITHUB_HEAD_REF ?? "";
+    try { branch ||= execSync("git rev-parse --abbrev-ref HEAD", { encoding: "utf8" }).trim(); } catch { return; }
+    if (!/(^|\/)27-/.test(branch)) return;
     let base = "";
     try { base = execSync("git merge-base HEAD origin/develop", { encoding: "utf8" }).trim(); } catch { return; }
     if (!base) return;
