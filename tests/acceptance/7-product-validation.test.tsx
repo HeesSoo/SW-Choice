@@ -77,7 +77,7 @@ describe("#7 한국어 오류와 fieldErrors — REQ-10", () => {
   it("6. 검증 실패 결과에 요약 error와 fieldErrors가 함께 있다", () => {
     const state = invalidState(fail(productSchema, { ...product, name: "", brand: "", variants: [{ ...variant, colorName: "" }] }));
     expect(state.error).toBe("제품명은 필수입니다.");
-    expect(state.fieldErrors).toEqual({ name: "제품명은 필수입니다.", brand: "브랜드는 필수입니다.", "variants.0.colorName": "색상명은 필수입니다." });
+    expect(state.fieldErrors).toEqual({ name: "제품명은 필수입니다.", "variants.0.colorName": "색상명은 필수입니다." }); // #65: 브랜드 선택 입력
     expect(invalidState(fail(productSchema, null)).fieldErrors).toHaveProperty("_form");
     for (const file of ["app/actions/products.ts", "app/actions/transactions.ts"]) expect(read(file)).toMatch(/invalidState\(parsed\.error\)/);
     // 로그인 Action(auth.ts)은 #27 인수 테스트가 그대로 두게 하므로, 저장 Action 결과 타입은 lib/validation/errors.ts에 둔다.

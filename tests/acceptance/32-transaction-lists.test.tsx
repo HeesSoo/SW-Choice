@@ -43,7 +43,10 @@ describe("1 머리·검색 카드 25:1674·25:4138 (REQ-09)", () => {
     expect(html).toMatch(/name="type" value="MANUAL"/);
     expect(html).toContain('<div class="actions search-actions"><a class="btn btn-ghost" href="/purchases">조건 초기화</a><button type="submit" class="btn btn-primary">검색</button></div></form>');
     const sale = renderToStaticMarkup(<TransactionFilters kind="sale" query={{ start: "", end: "" }} brands={[]} />);
-    expect(sale).toContain(">고객</label>");
+    // #67 완료 조건 25: 매출 검색 칸 라벨도 "거래처", 주소 이름은 party 그대로
+    expect(sale).toContain(">거래처</label>");
+    expect(sale).not.toContain(">고객</label>");
+    expect(sale).toContain('name="party"');
     expect(sale).toContain('href="/sales">조건 초기화');
   });
 });
@@ -53,7 +56,10 @@ describe("2·3 표와 카드 (REQ-05, REQ-06, REQ-12)", () => {
   it("PC 표 머리글 10개", () => {
     const heads = [...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map(match => match[1]);
     expect(heads).toEqual(["거래일", "제품 · 브랜드 · 규격", "색상", "수량", "단가", "합계", "거래처", "유형", "상태", "관리"]);
-    expect(renderToStaticMarkup(<TransactionRows items={[towel]} kind="sale" />)).toContain('<th scope="col">고객</th>');
+    // #67 완료 조건 25: 매출 표 열 제목도 "거래처"
+    const saleHtml = renderToStaticMarkup(<TransactionRows items={[towel]} kind="sale" />);
+    expect(saleHtml).toContain('<th scope="col">거래처</th>');
+    expect(saleHtml).not.toContain("고객");
   });
   it("정상 행: 칸 값·정렬·배지·버튼", () => {
     expect(html).toContain('<tr><td class="num">12월 12일</td><td class="text"><b>데일리 타월</b><small>SW Choice · 40×80cm</small></td><td class="text">아이보리</td><td class="num">10개</td><td class="num">3,000원</td><td class="num"><b>30,000원</b></td><td class="text">한빛상사</td><td class="center"><span class="badge b-info">등록 제품</span></td><td class="center"><span class="badge b-success">정상</span></td>');

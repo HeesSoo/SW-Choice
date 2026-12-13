@@ -2,6 +2,7 @@ import "server-only";
 import { ObjectId, type ClientSession, type Filter } from "mongodb";
 import { getDb } from "@/lib/mongodb/client";
 import { registeredTransactionMatch } from "@/lib/inventory/transaction-type";
+import { openingStockChangeError, type OpeningStockChange } from "@/lib/inventory/rules";
 import type { ProductDTO, VariantDTO } from "@/types/domain";
 
 type ProductDoc = Omit<ProductDTO, "id" | "variants" | "totalStock"> & { _id: ObjectId; createdAt: Date; updatedAt: Date };
@@ -57,6 +58,18 @@ export async function saveProduct(input: ProductInput, id?: string) {
   const productId = id ? oid(id) : new ObjectId();
   const product = { ...(input.productCode ? { productCode: input.productCode } : {}), name: input.name, specification: input.specification, brand: input.brand, headOfficeCost: input.headOfficeCost, purchaseCost: input.purchaseCost, defaultSalePrice: input.defaultSalePrice, isActive: input.isActive, updatedAt: now };
   const write = async (session?: ClientSession) => {
+    // 이슈 #63: 기존 색상의 초기 재고를 줄여 재고가 음수가 되면 아무것도 저장하지 않는다.
+    if (id) {
+      const changes: OpeningStockChange[] = [];
+      for (const variant of input.variants) {
+        if (!variant.id) continue;
+        const saved = await db.collection<VariantDoc>("productVariants").findOne({ _id: oid(variant.id), productId }, { session });
+        if (!saved || variant.openingStock >= saved.openingStock) continue;
+        changes.push({ colorName: variant.colorName, currentStock: await stockForVariant(saved._id, undefined, session), previousOpeningStock: saved.openingStock, nextOpeningStock: variant.openingStock });
+      }
+      const message = openingStockChangeError(changes);
+      if (message) throw new Error(message);
+    }
     if (id) await db.collection("products").updateOne({ _id: productId }, { $set: product, ...(input.productCode ? {} : { $unset: { productCode: "" } }) }, { session });
     else await db.collection("products").insertOne({ _id: productId, ...product, createdAt: now }, { session });
     const retained: ObjectId[] = [];

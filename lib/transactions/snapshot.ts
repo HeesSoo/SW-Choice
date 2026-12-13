@@ -42,3 +42,17 @@ export function decideSnapshot(existing: SnapshotSource | null, input: SnapshotI
     variantSnapshot: { colorName: target.variant.colorName, colorCode: target.variant.colorCode ?? null },
   };
 }
+
+/** #67 REQ-20: 매출 원가 스냅숏의 기존 값(수정 전 문서). */
+export type CostSource = { inputType?: InputType | null; productId: string | null; productVariantId: string | null; purchaseCostSnapshot?: unknown };
+
+/**
+ * 매출에 남길 내 원가 스냅숏. 직접 입력은 null. 같은 제품 연결이고 기존 값이 숫자면 그대로,
+ * 제품을 바꿨거나 기존 값이 없으면(예전 매출) 그 제품의 지금 내 원가(`purchaseCost`). 제품 원가를 모르면 null.
+ */
+export function decideCostSnapshot(existing: CostSource | null, input: Pick<SnapshotInput, "inputType" | "productId">, currentCost: unknown): number | null {
+  if (input.inputType === "MANUAL") return null;
+  const keep = existing && linked(existing) && sameId(existing.productId, input.productId) && typeof existing.purchaseCostSnapshot === "number" && Number.isFinite(existing.purchaseCostSnapshot);
+  if (keep) return existing.purchaseCostSnapshot as number;
+  return typeof currentCost === "number" && Number.isFinite(currentCost) ? currentCost : null;
+}

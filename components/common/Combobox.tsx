@@ -33,6 +33,11 @@ export function filterOptions(options: ComboOption[], query: string) {
 }
 
 /** 방향키·Home·End로 강조 항목을 옮긴다. 처리하지 않는 키는 null. */
+/** 한글 등 IME 조합 중에 눌린 키인가. 조합 확정 Enter를 목록 선택으로 받지 않으려고 쓴다(#69). */
+export function isComposingKey(event: { nativeEvent?: { isComposing?: boolean; keyCode?: number }; keyCode?: number }) {
+  return Boolean(event.nativeEvent?.isComposing) || event.nativeEvent?.keyCode === 229 || event.keyCode === 229;
+}
+
 export function moveActive(index: number, key: string, length: number): number | null {
   if (length <= 0) return null;
   if (key === "ArrowDown") return Math.min(index + 1, length - 1);
@@ -91,6 +96,7 @@ export function Combobox({ name, options, value, defaultValue = "", onChange, pl
   }, []);
 
   const keys = (event: KeyboardEvent) => {
+    if (isComposingKey(event)) return;
     if (!open) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) { event.preventDefault(); show(); }
       return;

@@ -4,7 +4,7 @@ import { getDb } from "@/lib/mongodb/client";
 import { oid, stockForVariant, validId } from "./catalog";
 import { calculateTotal, stockChangeError, stockDeltas, type StockChange, type StockTransaction } from "@/lib/inventory/rules";
 import { transactionInputType } from "@/lib/inventory/transaction-type";
-import { decideSnapshot, linkError, type LinkTarget, type SnapshotSource } from "@/lib/transactions/snapshot";
+import { decideCostSnapshot, decideSnapshot, linkError, type LinkTarget, type SnapshotSource } from "@/lib/transactions/snapshot";
 import type { TransactionDTO } from "@/types/domain";
 
 export type Kind = "purchase" | "sale";
@@ -15,7 +15,7 @@ export interface TransactionInput { date: Date; inputType: "PRODUCT" | "MANUAL";
 /** 연결 확인과 스냅숏 결정(#9). 같은 연결이면 비활성이어도 허용하고 기존 스냅숏을 유지한다. */
 async function checkedSnapshot(input: TransactionInput, existing: Document | null, session?: ClientSession) {
   const source: SnapshotSource | null = existing ? { inputType: transactionInputType(existing), productId: existing.productId?.toHexString?.() ?? null, productVariantId: existing.productVariantId?.toHexString?.() ?? null, productSnapshot: existing.productSnapshot ?? null, variantSnapshot: existing.variantSnapshot ?? null } : null;
-  if (input.inputType === "MANUAL") return { productId: null, productVariantId: null, ...decideSnapshot(source, input, { product: null, variant: null }) };
+  if (input.inputType === "MANUAL") return { productId: null, productVariantId: null, ...decideSnapshot(source, input, { product: null, variant: null }), purchaseCost: null };
   const db = await getDb(); const productId = oid(input.productId!); const variantId = oid(input.productVariantId!);
   // 한 세션(트랜잭션) 안의 명령은 동시에 보내지 않는다. 레플리카셋 MongoDB가 트랜잭션 시작을 거부한다(#56).
   const product = await db.collection("products").findOne({ _id: productId }, { session });
@@ -26,7 +26,7 @@ async function checkedSnapshot(input: TransactionInput, existing: Document | nul
   };
   const message = linkError(source, input, target);
   if (message) throw new Error(message);
-  return { productId, productVariantId: variantId, ...decideSnapshot(source, input, target) };
+  return { productId, productVariantId: variantId, ...decideSnapshot(source, input, target), purchaseCost: product?.purchaseCost ?? null };
 }
 
 /** 거래 문서 → 화면용 DTO. 단건 조회와 대시보드 최근 거래가 같이 쓴다. */
@@ -74,11 +74,13 @@ export async function saveTransaction(kind: Kind, input: TransactionInput, id?: 
     const collection = db.collection(collectionName(kind));
     const existing = existingId ? await collection.findOne({ _id: existingId }, { session }) : null;
     if (existingId && (!existing || existing.status !== "ACTIVE")) throw new Error("수정할 수 없는 거래입니다.");
-    const snapshot = await checkedSnapshot(input, existing, session);
+    const { purchaseCost, ...snapshot } = await checkedSnapshot(input, existing, session);
+    // #67 REQ-20: 매출만 내 원가 스냅숏을 남긴다(순이익 계산용). 매입 문서에는 넣지 않는다.
+    const cost = kind === "sale" ? { purchaseCostSnapshot: decideCostSnapshot(existing ? { inputType: transactionInputType(existing), productId: existing.productId?.toHexString?.() ?? null, productVariantId: existing.productVariantId?.toHexString?.() ?? null, purchaseCostSnapshot: existing.purchaseCostSnapshot } : null, input, purchaseCost) } : {};
     const after: StockTransaction = { inputType: input.inputType, productId: snapshot.productId?.toHexString() ?? null, productVariantId: snapshot.productVariantId?.toHexString() ?? null, quantity: input.quantity, status: "ACTIVE" };
     await checkStock(db, { kind, before: existing ? stockTransaction(existing) : null, after }, session);
     const now = new Date(); const totalAmount = calculateTotal(input.quantity, input.unitAmount);
-    const doc = { [kind === "purchase" ? "purchasedAt" : "soldAt"]: input.date, inputType: input.inputType, ...snapshot, quantity: input.quantity, [kind === "purchase" ? "unitCost" : "unitPrice"]: input.unitAmount, totalAmount, [kind === "purchase" ? "supplierName" : "customerName"]: input.partyName, ...(kind === "sale" ? { frontPrintContent: input.frontPrintContent ?? null, backPrintContent: input.backPrintContent ?? null } : {}), note: input.note, status: "ACTIVE", updatedAt: now };
+    const doc = { [kind === "purchase" ? "purchasedAt" : "soldAt"]: input.date, inputType: input.inputType, ...snapshot, quantity: input.quantity, [kind === "purchase" ? "unitCost" : "unitPrice"]: input.unitAmount, totalAmount, [kind === "purchase" ? "supplierName" : "customerName"]: input.partyName, ...(kind === "sale" ? { frontPrintContent: input.frontPrintContent ?? null, backPrintContent: input.backPrintContent ?? null } : {}), ...cost, note: input.note, status: "ACTIVE", updatedAt: now };
     if (existingId) { await collection.updateOne({ _id: existingId }, { $set: doc }, { session }); return existingId.toHexString(); }
     return (await collection.insertOne({ ...doc, createdAt: now }, { session })).insertedId.toHexString();
   });

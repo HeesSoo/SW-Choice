@@ -21,8 +21,9 @@ const media = (min: number) => {
 const outsideMedia = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/g, "");
 
 describe("1~2 NavMenu", () => {
-  const links = [["/dashboard", "대시보드"], ["/inventory", "재고"], ["/products", "제품"], ["/purchases", "매입"], ["/sales", "매출"]];
-  it("5개 링크, 순서·경로, aria-label", () => {
+  const links = [["/dashboard", "대시보드"], ["/inventory", "재고"], ["/products", "제품"], ["/purchases", "매입"], ["/sales", "매출"], ["/partners", "거래처"]];
+  // #67 완료 조건 13: 매출 다음에 "거래처"(6개). 모바일 아래 메뉴 5칸은 거래처 링크를 숨겨 유지.
+  it("6개 링크(#67 조건 13), 순서·경로, aria-label", () => {
     const markup = renderToStaticMarkup(<NavMenu path="/dashboard" />);
     expect(markup).toMatch(/<nav[^>]*class="menu"[^>]*aria-label="주 메뉴"|<nav[^>]*aria-label="주 메뉴"[^>]*class="menu"/);
     const found = [...markup.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);

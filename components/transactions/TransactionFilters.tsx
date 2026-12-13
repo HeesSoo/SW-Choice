@@ -14,7 +14,7 @@ type Kind = "sale" | "purchase";
 export function TransactionFilters({ kind, query, brands }: { kind: Kind; query: FeedQuery & { start: string; end: string }; brands: string[] }) {
   const sale = kind === "sale";
   const root = sale ? "sales" : "purchases";
-  const party = sale ? "고객" : "거래처";
+  const party = "거래처"; // #67: 매출도 "거래처"(주소 이름 `party`는 그대로)
   const id = (name: string) => `${root}-${name}`;
   return <form key={filterKey(query)} className="card search-card" aria-label="검색과 필터">
     <div className="grid g4">

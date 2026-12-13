@@ -44,7 +44,7 @@ export function ProductFormView({ values, status, pending = false, editing = fal
       <h2>기본 정보</h2>
       <div className="grid g3">
         <TextField label="제품명" required placeholder="예: 데일리 타월" {...text("name")} />
-        <TextField label="브랜드" required placeholder="예: SW Choice" {...text("brand")} />
+        <TextField label="브랜드" placeholder="예: SW Choice" {...text("brand")} />
         <TextField label="규격" placeholder="예: 40×80cm" {...text("specification")} />
         <TextField label="본사 원가 (원)" required inputMode="numeric" placeholder="0" {...text("headOfficeCost")} />
         <TextField label="내 원가 (원)" required inputMode="numeric" placeholder="0" help="매입 단가의 처음 값으로 쓰여요." {...text("purchaseCost")} />

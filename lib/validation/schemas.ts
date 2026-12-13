@@ -37,7 +37,7 @@ export const productSchema = z.object({
   productCode: optionalText,
   name: required("제품명은 필수입니다."),
   specification: plainText("규격을 확인해 주세요."),
-  brand: required("브랜드는 필수입니다."),
+  brand: plainText("브랜드를 확인해 주세요."), // #65: 선택 입력(빈 값 → "")
   headOfficeCost: money, purchaseCost: money, defaultSalePrice: money,
   isActive: z.boolean({ error: "판매 여부를 확인해 주세요." }).default(true),
   variants: z.array(variantSchema, { error: VARIANTS }).min(1, VARIANTS),
@@ -49,14 +49,15 @@ export const productSchema = z.object({
 });
 
 const QUANTITY = "수량은 1 이상의 정수로 입력해 주세요.";
-export const transactionSchema = z.object({
+/** 거래 스키마. 색상 칸 규칙만 매입·매출이 다르다(#67: 직접 입력 매출은 색상 선택 입력). */
+const transactionObject = (colorName: z.ZodType<string>) => z.object({
   date: transactionDate,
   inputType: z.enum(["PRODUCT", "MANUAL"], { error: "입력 방식을 확인해 주세요." }),
   productId: objectId.nullable(), productVariantId: objectId.nullable(),
   name: required("제품명을 입력해 주세요."),
   specification: plainText("규격을 확인해 주세요."),
   brand: plainText("브랜드를 확인해 주세요."),
-  colorName: required("색상을 입력해 주세요."),
+  colorName,
   quantity: z.coerce.number({ error: QUANTITY }).int(QUANTITY).min(1, QUANTITY),
   unitAmount: money,
   partyName: optionalText, frontPrintContent: optionalText, backPrintContent: optionalText, note: optionalText,
@@ -64,5 +65,19 @@ export const transactionSchema = z.object({
   if (value.inputType === "PRODUCT" && (!value.productId || !value.productVariantId)) ctx.addIssue({ code: "custom", path: ["productId"], message: "제품과 색상을 선택해 주세요." });
   if (value.inputType === "MANUAL" && (value.productId || value.productVariantId)) ctx.addIssue({ code: "custom", path: ["productId"], message: "직접 입력 거래에는 제품 ID를 사용할 수 없습니다." });
 });
+/** 매입(그리고 이전부터 쓰던 기본) 거래 스키마: 색상 필수. */
+export const transactionSchema = transactionObject(required("색상을 입력해 주세요."));
+/** #67 REQ-19: 매출 거래 스키마. 색상이 비었거나 공백뿐·`null`이면 빈 글자("")로 둔다. 등록 제품 매출의 색상은 고른 색상(`productVariantId`)이 정한다. */
+export const saleTransactionSchema = transactionObject(plainText("색상을 확인해 주세요."));
+export const transactionSchemaFor = (kind: "purchase" | "sale") => (kind === "sale" ? saleTransactionSchema : transactionSchema);
+
+const PARTNER_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** #67 REQ-17: 거래처. 이름만 필수, 번호·이메일·주소는 선택(빈 값 → null). 번호는 형식을 보지 않는다. */
+export const partnerSchema = z.object({
+  name: required("거래처 이름은 필수입니다.").max(200, TEXT_LIMIT),
+  phone: optionalText,
+  email: optionalText.refine((value) => value === null || PARTNER_EMAIL.test(value), "이메일 형식을 확인해 주세요."),
+  address: optionalText,
+}, { error: "입력 데이터를 확인해 주세요." });
 
 export const loginSchema = z.object({ loginId: z.string().trim().min(1), password: z.string().min(1) });

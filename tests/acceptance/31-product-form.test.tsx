@@ -23,7 +23,7 @@ describe("1 오류 변환 (REQ-10, #13)", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.fieldErrors).toEqual({
-      name: "제품명을 입력해 주세요.", brand: "브랜드를 입력해 주세요.",
+      name: "제품명을 입력해 주세요.",
       headOfficeCost: "0 이상의 정수로 입력해 주세요.", purchaseCost: "숫자를 입력해 주세요.", defaultSalePrice: "0 이상의 정수로 입력해 주세요.",
       "variants.2.colorName": "색상명을 입력해 주세요.", "variants.3.openingStock": "숫자를 입력해 주세요.",
       "variants.1.colorName": "이미 같은 색상(아이보리)이 있어요.",
@@ -68,7 +68,7 @@ describe("3 검증 오류와 저장 실패 구분 (REQ-10, #13)", () => {
   it("statusFromAction", () => {
     expect(statusFromAction({})).toEqual({ kind: "idle" });
     expect(statusFromAction({ error: "DB 오류" })).toEqual({ kind: "failed", message: "DB 오류" });
-    expect(statusFromAction({ error: "x", fieldErrors: { brand: ["브랜드는 필수입니다."] } })).toEqual({ kind: "invalid", fieldErrors: { brand: "브랜드를 입력해 주세요." } });
+    expect(statusFromAction({ error: "x", fieldErrors: { name: ["제품명은 필수입니다."] } })).toEqual({ kind: "invalid", fieldErrors: { name: "제품명을 입력해 주세요." } });
   });
   it("invalid: 칸 아래 + 요약", () => {
     const html = renderToStaticMarkup(<ProductFormView values={{ ...filled, name: "" }} status={{ kind: "invalid", fieldErrors: { name: "제품명을 입력해 주세요.", "variants.0.colorName": "이미 같은 색상(아이보리)이 있어요." } }} />);
@@ -102,7 +102,7 @@ describe("4 화면 구조 24:2348·24:2498·24:2924 (REQ-04, REQ-12)", () => {
   it("새 등록: 기본 정보", () => {
     expect(html).toContain('<section class="card"><h2>기본 정보</h2><div class="grid g3">');
     expect(html).toMatch(/<label for="product-name">제품명<span aria-hidden="true"> \*<\/span><\/label>/);
-    expect(html).toMatch(/<label for="product-brand">브랜드<span aria-hidden="true"> \*<\/span><\/label>/);
+    expect(html).toMatch(/<label for="product-brand">브랜드<\/label>/); // #65: 브랜드 선택 입력
     expect(html).toMatch(/<label for="product-specification">규격<\/label>/);
     expect(html).toContain("본사 원가 (원)");
     expect(html).toContain('<p id="product-purchaseCost-help" class="msg">매입 단가의 처음 값으로 쓰여요.</p>');
