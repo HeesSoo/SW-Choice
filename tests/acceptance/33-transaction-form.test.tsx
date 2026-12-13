@@ -50,7 +50,9 @@ describe("1 머리·배치 26:3319·26:4061 (REQ-12)", () => {
     const print = html.slice(html.indexOf("print-grid"));
     expect((print.match(/<textarea /g) ?? []).length).toBe(3);
     for (const label of ["앞면 인쇄 내용", "뒷면 인쇄 내용", "메모"]) expect(print).toContain(`>${label}</label>`);
-    expect(html).toContain(">고객</label>");
+    // #67 완료 조건 20: 매출 폼 칸 라벨 "거래처"(* 없음)
+    expect(html).toContain(">거래처</label>");
+    expect(html).not.toContain(">고객</label>");
     expect(html).toContain("매출 저장</button>");
   });
 });
@@ -131,7 +133,11 @@ describe("5 저장 전 확인 26:3703·26:4488 (REQ-06, REQ-10, #13)", () => {
     const result = checkTransactionForm("purchase", filled({ date: "", productId: "", productVariantId: "", quantity: "0", unitAmount: "" }), [towel]);
     expect(result).toEqual({ ok: false, overStock: false, fieldErrors: { date: FORM_MESSAGES.date, productId: "제품을 골라 주세요.", quantity: "수량은 1 이상의 정수로 입력해 주세요.", unitAmount: "단가를 입력해 주세요." } });
     expect(checkTransactionForm("purchase", filled({ productVariantId: "", quantity: "1.5", unitAmount: "-3" }), [towel])).toMatchObject({ fieldErrors: { productVariantId: "색상을 골라 주세요.", quantity: FORM_MESSAGES.quantity, unitAmount: "단가는 0 이상의 정수로 입력해 주세요." } });
-    expect(checkTransactionForm("sale", filled({ inputType: "MANUAL", name: " ", colorName: "" }), [towel])).toMatchObject({ fieldErrors: { name: "제품명을 입력해 주세요.", colorName: "색상을 입력해 주세요." } });
+    // #67 완료 조건 29: 직접 입력 매출의 빈 색상은 오류가 아니다. 직접 입력 매입은 그대로 오류.
+    const saleManual = checkTransactionForm("sale", filled({ inputType: "MANUAL", name: " ", colorName: "" }), [towel]);
+    expect(saleManual).toMatchObject({ fieldErrors: { name: "제품명을 입력해 주세요." } });
+    expect(saleManual.ok ? {} : saleManual.fieldErrors).not.toHaveProperty("colorName");
+    expect(checkTransactionForm("purchase", filled({ inputType: "MANUAL", name: " ", colorName: "" }), [towel])).toMatchObject({ fieldErrors: { name: "제품명을 입력해 주세요.", colorName: "색상을 입력해 주세요." } });
   });
   it("통과하면 서버 스키마를 통과하는 payload(쉼표 제거, 제품 정보는 고른 제품에서)", () => {
     const result = checkTransactionForm("purchase", filled({ partyName: "한빛상사" }), [towel]);

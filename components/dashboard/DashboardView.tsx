@@ -47,7 +47,7 @@ function Recent({ title, href, rows, kind }: { title: string; href: string; rows
       <thead><tr><th scope="col">거래일</th><th scope="col">제품 · 색상</th><th scope="col">수량</th><th scope="col">합계</th></tr></thead>
       <tbody>{rows.map((t) => <tr key={t.id}>
         <td className="num">{formatShortDate(t.date)}</td>
-        <td className="text"><b>{t.productSnapshot.name}</b><small>{t.variantSnapshot.colorName}{t.inputType === "MANUAL" ? " · 직접 입력" : ""}</small></td>
+        <td className="text"><b>{t.productSnapshot.name}</b><small>{[t.variantSnapshot.colorName?.trim(), t.inputType === "MANUAL" && "직접 입력"].filter(Boolean).join(" · ")}</small></td>
         <td className="num">{formatCount(t.quantity)}</td>
         <td className="num"><b>{formatKRW(t.totalAmount)}</b></td>
       </tr>)}</tbody>

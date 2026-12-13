@@ -71,3 +71,19 @@ export function formatPeriod(start?: string, end?: string): string {
   if (end) return `${day(end)}까지`;
   return "전체 기간";
 }
+
+/** #67: 건수 "5건"(쉼표). */
+export const formatCases = (value: number) => `${new Intl.NumberFormat("ko-KR").format(value)}건`;
+
+/** #67: 음수 금액은 앞에 −(U+2212) — "−12,000원". 0과 양수는 `formatKRW`와 같다. */
+export const formatSignedKRW = (value: number) => (value < 0 ? `−${formatKRW(-value)}` : formatKRW(value));
+
+/** #67 합계 카드의 조회 기간: "2026년 12월 1일 ~ 12월 12일", 연도가 다르면 둘 다 연도, 한쪽만 있으면 "12월 1일부터"/"12월 12일까지", 둘 다 비면 "전체 기간". */
+export function formatTotalsPeriod(start?: string, end?: string): string {
+  const parts = (value: string) => value.split("-").map(Number);
+  const day = (value: string, withYear: boolean) => { const [y, m, d] = parts(value); return `${withYear ? `${y}년 ` : ""}${m}월 ${d}일`; };
+  if (start && end) return parts(start)[0] === parts(end)[0] ? `${day(start, true)} ~ ${day(end, false)}` : `${day(start, true)} ~ ${day(end, true)}`;
+  if (start) return `${day(start, false)}부터`;
+  if (end) return `${day(end, false)}까지`;
+  return "전체 기간";
+}

@@ -428,3 +428,32 @@ details.mcard summary::-webkit-details-marker { display:none; }
 .print-grid textarea { min-height:138px; resize:vertical; }
 @media (min-width:1100px) { .split { grid-template-columns:minmax(0,1fr) 400px; } }
 
+
+/* #67 거래처 메뉴: 모바일(760px 미만)은 아래 메뉴 5칸 그대로, 거래처는 위쪽 줄 버튼(.top-link)으로 */
+.top-link { display:inline-flex; }
+.top-link[aria-current=page] { font-weight:700; }
+.menu a.m-hide { display:none; }
+@media (min-width:760px) {
+  .top-link { display:none; }
+  .menu a.m-hide { display:flex; align-items:center; }
+}
+
+/* #67 S-07·S-09 기간 합계 카드 */
+.totals { gap:var(--space); }
+.totals-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px var(--space); }
+.totals-head .note { margin:0; }
+.totals-grid { display:grid; gap:var(--space); grid-template-columns:minmax(0,1fr); }
+.total-item { display:flex; flex-direction:column; gap:4px; padding:var(--space) 20px; border-radius:var(--radiusSm); background:var(--surfaceAlt); min-width:0; }
+.total-item span { font-size:var(--text-label); font-weight:700; color:var(--muted); }
+.total-item b { font-size:var(--text-metric); line-height:1.3; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.total-item b.neg { color:var(--danger); }
+.total-item small { font-size:var(--text-label); color:var(--muted); }
+.totals > .note { margin:0; }
+@media (min-width:760px) { .totals-grid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+
+/* #67 S-11 거래처 검색 한 줄, S-12 작업 막대 왼쪽 묶음 */
+.partner-search { display:grid; gap:var(--space); grid-template-columns:minmax(0,1fr); align-items:end; }
+.partner-search .actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--gapSm); }
+@media (min-width:760px) { .partner-search { grid-template-columns:minmax(0,1fr) auto; } }
+.action-bar .left { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space) var(--gapLg); }
+.table-wrap td.text.wrap { white-space:normal; overflow-wrap:anywhere; }

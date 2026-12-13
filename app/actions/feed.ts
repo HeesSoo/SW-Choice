@@ -1,6 +1,7 @@
 "use server";
 import { requireSession } from "@/lib/auth/session";
 import { catalogFeed, transactionFeed } from "@/lib/dal/feed";
+import { partnerFeed } from "@/lib/dal/partners";
 import type { FeedKind, FeedQuery } from "@/lib/utils/feed";
 import { z } from "zod";
 
@@ -13,5 +14,6 @@ export async function loadFeed(kind: FeedKind, query: FeedQuery, offset: number)
   query = querySchema.parse(query);
   if (kind === "products" || kind === "inventory") return catalogFeed(kind, query, offset);
   if (kind === "sales" || kind === "purchases") return transactionFeed(kind, query, offset);
+  if (kind === "partners") return partnerFeed(query, offset);
   throw new Error("올바르지 않은 목록입니다.");
 }

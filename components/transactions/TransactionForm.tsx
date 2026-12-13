@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { saveTransactionAction } from "@/app/actions/transactions";
 import { CalendarInput } from "@/components/common/CalendarInput";
 import { Combobox } from "@/components/common/Combobox";
+import { PartnerCombobox } from "@/components/common/PartnerCombobox";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +16,7 @@ import {
   toTransactionFormValues, unitHelp, variantOptions, type FieldErrors, type InputMode, type Kind, type TransactionFormStatus, type TransactionFormValues,
 } from "@/lib/transactions/form";
 import { formatKRW } from "@/lib/utils/format";
-import type { ProductDTO, TransactionDTO } from "@/types/domain";
+import type { PartnerDTO, ProductDTO, TransactionDTO } from "@/types/domain";
 
 export const INPUT_MODE_OPTIONS = [{ value: "PRODUCT", label: "등록 제품" }, { value: "MANUAL", label: "직접 입력" }];
 
@@ -24,6 +25,8 @@ type ViewProps = {
   kind: Kind;
   values: TransactionFormValues;
   products: ProductDTO[];
+  /** #67: 매출 거래처 칸에서 고를 등록 거래처(이름 가나다순). */
+  partners?: PartnerDTO[];
   transaction?: TransactionDTO;
   status: TransactionFormStatus;
   pending?: boolean;
@@ -44,7 +47,7 @@ function PickField({ id, label, required, help, error, children }: { id: string;
 }
 
 /** S-08·S-10 거래 폼 화면(상태 없이 그리기만). 칸 오류는 칸 아래, 서버 오류는 폼 위 Alert. */
-export function TransactionFormView({ kind, values, products, transaction, status, pending = false, filledFrom, onField, onMode, onProduct, onVariant, onLeave }: ViewProps) {
+export function TransactionFormView({ kind, values, products, partners = [], transaction, status, pending = false, filledFrom, onField, onMode, onProduct, onVariant, onLeave }: ViewProps) {
   const text = kindText(kind);
   const errors: FieldErrors = status.kind === "invalid" ? status.fieldErrors : {};
   const manual = values.inputType === "MANUAL";
@@ -73,7 +76,8 @@ export function TransactionFormView({ kind, values, products, transaction, statu
           <TextField label="제품명" required placeholder="예: 행사용 손수건" {...field("name")} />
           <TextField label="규격" placeholder="예: 30×30cm" {...field("specification")} />
           <TextField label="브랜드" placeholder="예: 바른섬유" {...field("brand")} />
-          <TextField label="색상" required placeholder="예: 화이트" {...field("colorName")} />
+          {/* #67 REQ-19: 직접 입력 매출은 색상 선택 입력, 매입은 필수 */}
+          <TextField label="색상" required={kind === "purchase"} placeholder={kind === "sale" ? "예: 화이트 (선택)" : "예: 화이트"} {...field("colorName")} />
         </div> : <>
           <PickField id={`${text.root}-productId`} label="제품" required error={errors.productId}>
             {control => <Combobox {...control} name="productId" value={values.productId} onChange={id => onProduct?.(id)} disabled={pending} placeholder="제품을 검색해 고르세요" note={TEXT.productNote} options={productOptions(products, transaction?.productId)} />}
@@ -96,7 +100,11 @@ export function TransactionFormView({ kind, values, products, transaction, statu
         <PickField id={`${text.root}-date`} label="거래일" required help={TEXT.dateHelp} error={errors.date}>
           {control => <CalendarInput {...control} name="date" value={values.date} onChange={value => onField?.("date", value)} disabled={pending} required label="거래일" />}
         </PickField>
-        <TextField label={text.party} placeholder={`${text.party} 이름 (선택)`} {...field("partyName")} />
+        {kind === "sale"
+          ? <PickField id={`${text.root}-partyName`} label={text.party} help={partners.length ? undefined : TEXT.partyEmpty} error={errors.partyName}>
+            {control => <PartnerCombobox {...control} name="partyName" value={values.partyName} partners={partners} disabled={pending} placeholder={TEXT.partyPlaceholder} noMatchText={TEXT.partyNoMatch} onChange={value => onField?.("partyName", value)} />}
+          </PickField>
+          : <TextField label={text.party} placeholder={`${text.party} 이름 (선택)`} {...field("partyName")} />}
         {kind === "purchase" && memo}
       </section>
     </div>
@@ -120,7 +128,7 @@ export function TransactionFormView({ kind, values, products, transaction, statu
 }
 
 /** 매입·매출 등록·수정 폼. 저장 전에 화면에서 확인하고, 저장 중에는 모든 칸과 버튼을 막는다. 거래일 기본값은 `toTransactionFormValues`(서울 기준). */
-export function TransactionForm({ kind, products, transaction }: { kind: Kind; products: ProductDTO[]; transaction?: TransactionDTO }) {
+export function TransactionForm({ kind, products, partners = [], transaction }: { kind: Kind; products: ProductDTO[]; partners?: PartnerDTO[]; transaction?: TransactionDTO }) {
   const router = useRouter();
   const initial = useMemo(() => toTransactionFormValues(transaction), [transaction]);
   const [values, setValues] = useState(initial);
@@ -149,7 +157,7 @@ export function TransactionForm({ kind, products, transaction }: { kind: Kind; p
   };
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   return <form className="stack-lg" noValidate onSubmit={submit} aria-busy={pending}>
-    <TransactionFormView kind={kind} values={values} products={products} transaction={transaction} status={status} pending={pending} filledFrom={filledFrom}
+    <TransactionFormView kind={kind} values={values} products={products} partners={partners} transaction={transaction} status={status} pending={pending} filledFrom={filledFrom}
       onField={(key, value) => update({ [key]: value })}
       onMode={mode => update({ inputType: mode })}
       onProduct={id => { const product = products.find(item => item.id === id); setFilledFrom(product); setClientStatus(null); setValues(current => pickProduct(current, kind, product)); }}
