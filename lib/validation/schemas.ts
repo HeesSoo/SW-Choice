@@ -37,7 +37,7 @@ export const productSchema = z.object({
   productCode: optionalText,
   name: required("제품명은 필수입니다."),
   specification: plainText("규격을 확인해 주세요."),
-  brand: required("브랜드는 필수입니다."),
+  brand: plainText("브랜드를 확인해 주세요."), // #65: 선택 입력(빈 값 → "")
   headOfficeCost: money, purchaseCost: money, defaultSalePrice: money,
   isActive: z.boolean({ error: "판매 여부를 확인해 주세요." }).default(true),
   variants: z.array(variantSchema, { error: VARIANTS }).min(1, VARIANTS),

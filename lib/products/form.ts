@@ -14,7 +14,6 @@ const COUNT_FIELDS = ["openingStock", "lowStockThreshold"] as const;
 
 export const FORM_MESSAGES = {
   name: "제품명을 입력해 주세요.",
-  brand: "브랜드를 입력해 주세요.",
   colorName: "색상명을 입력해 주세요.",
   required: "숫자를 입력해 주세요.",
   integer: "0 이상의 정수로 입력해 주세요.",
@@ -61,7 +60,6 @@ function rawValue(path: readonly PropertyKey[], values?: ProductFormValues): unk
 function messageFor(path: readonly PropertyKey[], issue: IssueLike, values?: ProductFormValues): string {
   const last = String(path[path.length - 1] ?? "");
   if (last === "name") return FORM_MESSAGES.name;
-  if (last === "brand") return FORM_MESSAGES.brand;
   if (last === "colorName") return FORM_MESSAGES.colorName;
   if ((MONEY_FIELDS as readonly string[]).includes(last) || (COUNT_FIELDS as readonly string[]).includes(last)) {
     const raw = rawValue(path, values);
