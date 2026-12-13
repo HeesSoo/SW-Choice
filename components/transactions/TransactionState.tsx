@@ -13,7 +13,7 @@ export const TRANSACTION_DONE = "재고와 대시보드에 바로 반영했고, 
 /** 매입/매출에 따라 바뀌는 글자와 주소. */
 export function transactionText(kind: Kind) {
   const sale = kind === "sale";
-  return { label: sale ? "매출" : "매입", root: sale ? "sales" : "purchases", party: sale ? "고객" : "거래처" } as const;
+  return { label: sale ? "매출" : "매입", root: sale ? "sales" : "purchases", party: "거래처" } as const; // #67: 매출도 "거래처"
 }
 
 export const TRANSACTION_HEADERS = (kind: Kind) => ["거래일", "제품 · 브랜드 · 규격", "색상", "수량", "단가", "합계", transactionText(kind).party, "유형", "상태", "관리"];

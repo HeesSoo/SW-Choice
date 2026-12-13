@@ -1,7 +1,7 @@
 import { stockStatus } from "@/lib/inventory/stock-status";
 import { isDateValue, seoulDateValue } from "@/lib/utils/date";
 import { formatCount, formatKRW } from "@/lib/utils/format";
-import { transactionSchema } from "@/lib/validation/schemas";
+import { transactionSchemaFor } from "@/lib/validation/schemas";
 import type { ProductDTO, VariantDTO, TransactionDTO } from "@/types/domain";
 
 export type Kind = "purchase" | "sale";
@@ -47,6 +47,9 @@ export const TRANSACTION_FORM_TEXT = {
   overStockBody: "선택한 색상의 재고보다 많이 팔 수 없어요. 다른 색상의 재고는 끌어 쓰지 않습니다.",
   failedBody: "입력한 내용은 그대로 있어요.",
   manualUnitHelp: "직접 입력은 처음 값이 없어요.",
+  partyPlaceholder: "거래처를 고르거나 이름을 입력하세요 (선택)",
+  partyEmpty: "등록된 거래처가 없어요. 이름을 직접 입력해 주세요.",
+  partyNoMatch: "목록에 없는 이름은 그대로 저장돼요.",
   leaveTitle: "저장하지 않고 목록으로 갈까요?",
   leaveBody: "지금까지 입력한 내용은 저장되지 않아요.",
 };
@@ -64,7 +67,7 @@ export const FORM_MESSAGES = {
 };
 
 export const kindText = (kind: Kind) => (kind === "sale"
-  ? { label: "매출", root: "sales", party: "고객", unitSource: "판매가" }
+  ? { label: "매출", root: "sales", party: "거래처", unitSource: "판매가" }
   : { label: "매입", root: "purchases", party: "거래처", unitSource: "내 원가" });
 
 /** 쉼표를 빼고 숫자 글자만. 빈 칸은 undefined. */
@@ -185,7 +188,8 @@ export function checkTransactionForm(kind: Kind, values: TransactionFormValues, 
   if (!isDateValue(values.date)) errors.date = FORM_MESSAGES.date;
   if (manual) {
     if (!values.name.trim()) errors.name = FORM_MESSAGES.name;
-    if (!values.colorName.trim()) errors.colorName = FORM_MESSAGES.colorName;
+    // #67 REQ-19: 직접 입력 매출은 색상 선택 입력, 직접 입력 매입은 지금처럼 필수.
+    if (kind === "purchase" && !values.colorName.trim()) errors.colorName = FORM_MESSAGES.colorName;
   } else {
     if (!product) errors.productId = FORM_MESSAGES.productId;
     else if (!variant) errors.productVariantId = FORM_MESSAGES.productVariantId;
@@ -201,7 +205,7 @@ export function checkTransactionForm(kind: Kind, values: TransactionFormValues, 
   }
   const payload = serializeTransactionForm(kind, values, product, variant);
   if (!Object.keys(errors).length) {
-    const parsed = transactionSchema.safeParse(payload);
+    const parsed = transactionSchemaFor(kind).safeParse(payload);
     if (parsed.success) return { ok: true, payload };
     for (const issue of parsed.error.issues) {
       const key = String(issue.path[0] ?? "_form");

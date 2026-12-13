@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { loadFeed } from "@/app/actions/feed";
 import { TransactionRows } from "@/components/common/FeedRows";
 import { InventoryRows } from "@/components/inventory/InventoryRows";
+import { PartnerRows } from "@/components/partners/PartnerRows";
 import { ProductRows } from "@/components/products/ProductRows";
 import { EmptyState, ListFooter } from "@/components/ui/ListState";
 import type { FeedKind, FeedPage, FeedQuery } from "@/lib/utils/feed";
-import type { ProductDTO, TransactionDTO } from "@/types/domain";
+import type { PartnerDTO, ProductDTO, TransactionDTO } from "@/types/domain";
 
-type Item = ProductDTO | TransactionDTO;
+type Item = ProductDTO | TransactionDTO | PartnerDTO;
 type Empty = { title: string; description?: string; action?: ReactNode };
 type Props = { kind: FeedKind; query: FeedQuery; initial: FeedPage<Item>; empty?: Empty };
 const DEFAULT_EMPTY: Empty = { title: "조건에 맞는 내역이 없어요", description: "검색어나 필터를 바꿔 보세요." };
@@ -60,7 +61,7 @@ function Feed({ kind, query, initial, empty = DEFAULT_EMPTY }: Props) {
   if (!items.length) return <EmptyState title={empty.title} description={empty.description} action={empty.action}/>;
   const state = loading ? "loading" : error ? "error" : offset === null ? "end" : "more";
   return <>
-    {kind === "products" ? <ProductRows items={items as ProductDTO[]}/> : kind === "inventory" ? <InventoryRows items={items as ProductDTO[]}/> : <TransactionRows items={items as TransactionDTO[]} kind={kind === "sales" ? "sale" : "purchase"}/>}
+    {kind === "partners" ? <PartnerRows items={items as PartnerDTO[]}/> : kind === "products" ? <ProductRows items={items as ProductDTO[]}/> : kind === "inventory" ? <InventoryRows items={items as ProductDTO[]}/> : <TransactionRows items={items as TransactionDTO[]} kind={kind === "sales" ? "sale" : "purchase"}/>}
     <div ref={sentinel} aria-busy={loading}>
       <ListFooter state={state} count={items.length} onMore={() => void more()}/>
     </div>

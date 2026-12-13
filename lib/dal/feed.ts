@@ -3,8 +3,9 @@ import type { Document } from "mongodb";
 import { getDb } from "@/lib/mongodb/client";
 import { transactionPeriodRange } from "@/lib/utils/date";
 import { escapeSearch, feedPage, FEED_SIZE, validOffset, type FeedKind, type FeedQuery } from "@/lib/utils/feed";
-import type { ProductDTO, TransactionDTO } from "@/types/domain";
-import { registeredTransactionMatch, manualTransactionMatch, transactionInputType } from "@/lib/inventory/transaction-type";
+import type { ProductDTO, PurchaseTotals, SaleTotals, TransactionDTO } from "@/types/domain";
+import { registeredTransactionMatch, transactionInputType } from "@/lib/inventory/transaction-type";
+import { dateFieldOf, partyFieldOf, toTotals, totalsMatch, totalsPipeline, transactionMatch } from "@/lib/transactions/totals";
 
 export async function feedBrands(kind: FeedKind): Promise<string[]> {
   const db = await getDb();
@@ -63,24 +64,22 @@ export async function catalogFeed(kind: "products" | "inventory", query: FeedQue
 export async function transactionFeed(kind: "sales" | "purchases", query: FeedQuery, offset = 0) {
   validOffset(offset);
   const db = await getDb();
-  const dateField = kind === "sales" ? "soldAt" : "purchasedAt";
-  const partyField = kind === "sales" ? "customerName" : "supplierName";
-  const match: Document = {};
-  for (const [param, field] of [["search", "productSnapshot.name"], ["party", partyField], ["color", "variantSnapshot.colorName"]]) {
-    if (query[param]) match[field] = { $regex: escapeSearch(query[param]!), $options: "i" };
-  }
-  if (query.brand) match["productSnapshot.brand"] = query.brand;
-  if (query.status) match.status = query.status;
-  if (query.type === "PRODUCT") Object.assign(match, registeredTransactionMatch());
-  else if (query.type === "MANUAL") Object.assign(match, manualTransactionMatch());
-  const period = transactionPeriodRange(query);
-  const dates: Document = {};
-  if (period.start) dates.$gte = period.start;
-  if (period.end) dates.$lt = period.end;
-  if (Object.keys(dates).length) match[dateField] = dates;
+  const dateField = dateFieldOf(kind);
+  const partyField = partyFieldOf(kind);
+  const match = transactionMatch(kind, query, transactionPeriodRange(query));
   const docs = await db.collection(kind).find(match).sort({ [dateField]: -1, _id: -1 }).skip(offset).limit(FEED_SIZE + 1).toArray();
   const items: TransactionDTO[] = docs.map(d => ({ id: d._id.toHexString(), date: d[dateField].toISOString(), inputType: transactionInputType(d), productId: d.productId?.toHexString() ?? null,
     productVariantId: d.productVariantId?.toHexString() ?? null, productSnapshot: d.productSnapshot, variantSnapshot: d.variantSnapshot, quantity: d.quantity,
     unitAmount: d[kind === "sales" ? "unitPrice" : "unitCost"], totalAmount: d.totalAmount, partyName: d[partyField] ?? null, frontPrintContent: d.frontPrintContent ?? null, backPrintContent: d.backPrintContent ?? null, note: d.note ?? null, status: d.status }));
   return feedPage(items, offset);
+}
+
+/** #67 REQ-20: 지금 조회 조건 전체(목록과 같은 조건, 정상 거래만)의 합계. DB에서 한 번 집계하고 skip·limit을 걸지 않는다. */
+export async function transactionTotals(kind: "sales", query: FeedQuery): Promise<SaleTotals>;
+export async function transactionTotals(kind: "purchases", query: FeedQuery): Promise<PurchaseTotals>;
+export async function transactionTotals(kind: "sales" | "purchases", query: FeedQuery): Promise<PurchaseTotals | SaleTotals>;
+export async function transactionTotals(kind: "sales" | "purchases", query: FeedQuery): Promise<PurchaseTotals | SaleTotals> {
+  const db = await getDb();
+  const row = await db.collection(kind).aggregate(totalsPipeline(kind, totalsMatch(kind, query, transactionPeriodRange(query)))).next();
+  return toTotals(kind, row);
 }
