@@ -87,6 +87,8 @@ v0.21에서는 텍스트 색상 입력이 보내는 `colorCode: null`과 빈 SKU
 
 Git 저장소를 Vercel에 연결하고 `MONGODB_URI`, `MONGODB_DB_NAME_PRODUCTION=swchoice`, `SESSION_SECRET`, `LOGIN_ID`, `LOGIN_PASSWORD`를 Production 환경에 등록합니다. `MONGODB_DB_NAME=swchoice`도 하위 호환을 위해 함께 둘 수 있습니다. 배포 전 `npm run db:indexes:production`으로 운영 DB 인덱스를 생성합니다. Atlas Network Access도 Vercel에서 연결 가능하도록 설정해야 합니다.
 
+`develop` 브랜치 배포처럼 Production이 아닌 Vercel 배포(`VERCEL_ENV=preview`)는 `NODE_ENV=production`으로 돌아도 개발 DB를 씁니다. 이때 DB 이름은 어떤 변수에서 오든 `Dev`로 끝나게 맞춰 운영 DB `swchoice`에 쓰지 않습니다. Preview 환경(또는 `develop` 브랜치 전용)에 `MONGODB_URI`, `MONGODB_DB_NAME_DEVELOPMENT=swchoiceDev`, `SESSION_SECRET`, `LOGIN_ID`, `LOGIN_PASSWORD`를 등록합니다. `MONGODB_URI` 값은 `mongodb+srv://`로 시작해야 하며 따옴표나 `MONGODB_URI=`를 붙이지 않습니다. 환경 변수를 바꾼 뒤에는 다시 배포해야 반영됩니다.
+
 Vercel Hobby는 개인·비상업적 용도를 전제로 합니다. 실제 사업이나 회사 업무에는 플랜 약관을 확인하고 적합한 유료 플랜을 선택하세요. Vercel·MongoDB Atlas 무료 플랜 이용 조건은 영구 보장이 아닙니다. 서비스 쪽 정책이 바뀔 수 있으니 배포 전에 각 플랜 약관을 다시 확인하세요.
 
 ## 검증
