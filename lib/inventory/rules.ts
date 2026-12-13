@@ -74,3 +74,15 @@ export function stockChangeError(change: StockChange, stocks: Record<string, num
     ? `매입 수량을 줄이면 이 색상의 재고가 ${negative.next}개가 되어 저장할 수 없습니다. 현재 재고: ${negative.stock}개`
     : `이 매입을 다른 색상이나 직접 입력으로 바꾸면 이전 색상의 재고가 ${negative.next}개가 되어 저장할 수 없습니다. 현재 재고: ${negative.stock}개`;
 }
+
+export type OpeningStockChange = { colorName: string; currentStock: number; previousOpeningStock: number; nextOpeningStock: number };
+
+/** 이슈 #63: 기존 색상의 초기 재고를 줄여 재고가 음수가 되면 한국어 거부 이유. 줄지 않는 색상은 보지 않는다. */
+export function openingStockChangeError(rows: OpeningStockChange[]): string | null {
+  for (const row of rows) {
+    if (row.nextOpeningStock >= row.previousOpeningStock) continue;
+    const next = row.currentStock - row.previousOpeningStock + row.nextOpeningStock;
+    if (next < 0) return `${row.colorName}의 초기 재고를 ${row.nextOpeningStock}개로 바꾸면 재고가 ${next}개가 되어 저장할 수 없습니다. 현재 재고: ${row.currentStock}개`;
+  }
+  return null;
+}
