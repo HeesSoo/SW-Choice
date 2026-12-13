@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ComboList, moveActive } from "@/components/common/Combobox";
+import { ComboList, isComposingKey, moveActive } from "@/components/common/Combobox";
 import { ChevronIcon } from "@/components/ui/Field";
 import { partnerOptions } from "@/lib/partners/rules";
 import type { PartnerDTO } from "@/types/domain";
@@ -43,7 +43,7 @@ export function PartnerCombobox({ id, name, value, onChange, partners, placehold
   const show = () => { if (!hasList) return; setActive(0); setOpen(true); };
   const choose = (next: string) => { onChange?.(next); setOpen(false); };
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!hasList) return;
+    if (!hasList || isComposingKey(event)) return;
     if (!expanded) {
       if (event.key === "ArrowDown") { event.preventDefault(); show(); }
       return;
