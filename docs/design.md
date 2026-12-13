@@ -13,7 +13,7 @@ Starter 요금제는 파일당 페이지가 3개까지라 아래처럼 3페이�
 | 페이지 | 내용 | 기준 여부 |
 | --- | --- | --- |
 | [00 · 디자인 토큰 · 컴포넌트](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-97) | 변수 31개, 텍스트 스타일 9개, 컴포넌트 세트 6개와 보조 컴포넌트, 대비표, 반응형 규칙 | **구현 기준** |
-| [01 · PC 1440 · 기준 화면 (v2) + Codex 보관](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=9-82) | S-01~S-10 PC 63개 상태 (화면별 한 줄). 오른쪽 섹션에 Codex PC 초안 52개 보관 | **구현 기준** (보관 섹션은 참고용) |
+| [01 · PC 1440 · 기준 화면 (v2) + Codex 보관](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=9-82) | S-01~S-10 PC 63개 상태 (화면별 한 줄). 아래 [#67 섹션](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=348-4345)에 S-11·S-12 13개 상태. 오른쪽 섹션에 Codex PC 초안 52개 보관 | **구현 기준** (보관 섹션은 참고용) |
 | [02 · 모바일 보조 (Codex 초안)](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=0-1) | Codex 모바일 52개 상태, Foundations, 입력 도구 시트 | 참고용 (모바일 기준은 HTML) |
 
 [보관 섹션 · Codex PC 초안](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=21-115)의 프레임 이름은 `[Codex 보관] `으로 시작한다. 구현할 때는 01 페이지 왼쪽의 v2 프레임만 본다.
@@ -30,11 +30,11 @@ Starter 요금제는 파일당 페이지가 3개까지라 아래처럼 3페이�
 
 | 폭 | 메뉴 | 목록 | 폼 |
 | --- | --- | --- | --- |
-| 760px 미만 (모바일) | 위쪽 브랜드 줄 + 아래쪽 고정 메뉴 5칸 | 펼침 카드 1열 | 1열 |
-| 760~1099px (중간) | 위쪽 가로 메뉴 | 카드 2열 | 2열 |
+| 760px 미만 (모바일) | 위쪽 브랜드 줄(로그아웃 옆 "거래처" 버튼) + 아래쪽 고정 메뉴 5칸 | 펼침 카드 1열 | 1열 |
+| 760~1099px (중간) | 위쪽 가로 메뉴 6개 | 카드 2열 | 2열 |
 | 1100px 이상 (PC) | 왼쪽 240px 사이드바 (화면 높이 끝까지) | 표 | 2열 + 오른쪽 400px 요약 영역 (매입·매출) |
 
-PC 기준 폭은 1440px, 본문 바깥 여백 40px이다. S-01·S-02에는 운영 메뉴를 보여 주지 않는다. 등록·수정 화면에서도 상위 메뉴(제품·매입·매출)를 선택 상태로 표시한다.
+PC 기준 폭은 1440px, 본문 바깥 여백 40px이다. S-01·S-02에는 운영 메뉴를 보여 주지 않는다. 등록·수정 화면에서도 상위 메뉴(제품·매입·매출·거래처)를 선택 상태로 표시한다. 모바일(760px 미만) 아래 고정 메뉴는 5칸 그대로 두고, 거래처는 위쪽 브랜드 줄의 로그아웃 옆 "거래처" 버튼(Ghost, M 44px)으로 들어간다(#67).
 
 ## 토큰
 
@@ -124,7 +124,7 @@ Figma 변수는 `SW Choice / Foundations` 컬렉션, Light 모드 1개다. Codex
 | Checkbox | [20:416](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-416) | Checked · Label | 파란색. 상자와 글자 모두 누를 수 있다. |
 | Combobox / Open | [20:422](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-422) | — | 제품 검색·선택. `role=combobox/listbox/option`, 방향키·Enter·Escape. 제품을 고르기 전 색상은 Disabled, 고른 뒤에는 활성 색상만 보인다. |
 | Calendar / Open | [20:452](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-452) | — | 월 이동 + 날짜 선택. 날짜 기준은 Asia/Seoul. |
-| Sidebar | [20:578](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-578) | — | 브랜드, 메뉴 5개, 아래쪽 계정 + 로그아웃. 화면 높이 끝까지 채운다. |
+| Sidebar | [20:578](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=20-578) | — | 브랜드, 메뉴 6개(대시보드·재고·제품·매입·매출·거래처, #67에서 거래처 추가 `348:4233`), 아래쪽 계정 + 로그아웃. 화면 높이 끝까지 채운다. |
 
 Figma에서 필드 아래 도움말은 Field의 Message 속성 대신 `FieldWithHelp` 묶음(Field 인스턴스 + 회색 Label 글자)으로 그렸다. 구현에서는 Field 하나에 도움말을 넣으면 된다.
 
@@ -172,6 +172,10 @@ Codex 초안의 토큰 13색, 화면 구성, 업무 규칙 반영은 그대로 �
 | S-08 | 매입 등록·수정 · /purchases/new, /purchases/[id]/edit | [S-08](../design/screens/S-08.html) | [26:3319](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=26-3319) | 기본, 빈 화면(제품 선택 전), 로딩(저장 중), 오류, 수정, 직접 입력 | REQ-05, REQ-06, REQ-10 |
 | S-09 | 매출 목록 · /sales | [S-09](../design/screens/S-09.html) | [25:4138](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=25-4138) | 기본, 빈 화면, 로딩, 오류, 마지막, 추가 조회 오류, 확인(취소), 완료(취소), 완료(저장 후 돌아옴) | REQ-05, REQ-07, REQ-09 |
 | S-10 | 매출 등록·수정 · /sales/new, /sales/[id]/edit | [S-10](../design/screens/S-10.html) | [26:4061](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=26-4061) | 기본, 빈 화면(제품 선택 전), 로딩(저장 중), 오류(재고 초과), 수정, 직접 입력 | REQ-05, REQ-06, REQ-10 |
+| S-11 | 거래처 목록 · /partners | [S-11](../design/screens/S-11.html) | [348:4346](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=348-4346) | 기본, 빈 목록, 검색 결과 없음, 로딩, 오류, 확인(삭제), 완료(삭제), 완료(저장 후 돌아옴) | REQ-17, REQ-09 |
+| S-12 | 거래처 등록·수정 · /partners/new, /partners/[id]/edit | [S-12](../design/screens/S-12.html) | [349:4823](https://www.figma.com/design/EjD4GwaOHZuKFSMHEalP9T?node-id=349-4823) | 등록 기본, 오류(중복 이름·이메일 형식), 오류(이름 없음), 로딩(저장 중), 수정 | REQ-17, REQ-10 |
+
+#67(거래처·기간 합계)에서 바뀐 화면: S-07·S-09 검색 카드와 목록 사이에 "조회 기간 합계" 카드, S-09·S-10의 "고객" → "거래처", S-10 거래처 칸이 거래처 고르기 + 직접 입력(Combobox), 직접 입력 매출의 색상 칸은 선택(* 없음). S-07·S-09·S-10의 #67 변경은 Figma 호출 한도 때문에 아직 Figma 프레임에 그리지 못했고, 기준은 [#67 인계](../design/handoff/67.md)의 글 명세와 HTML이다.
 
 ### 업무 규칙을 화면에 반영한 부분
 
@@ -188,7 +192,7 @@ Codex 초안의 토큰 13색, 화면 구성, 업무 규칙 반영은 그대로 �
 ## 검증과 한계
 
 - **Figma:** v2 PC 63개 프레임은 편집 가능한 자동 레이아웃 + 컴포넌트 인스턴스다(이미지로 평면화하지 않음). 63개 프레임 전체에서 글자 넘침 0건을 확인했다.
-- **HTML:** S-01~S-10 + 토큰 시트 11개 파일. 중복 id 0, 연결 안 된 `label for` 0, 연결 안 된 `aria-describedby`·`aria-controls` 0, 깨진 내부 링크 0, 외부 리소스 0(Figma 링크 제외).
+- **HTML:** S-01~S-12 + 토큰 시트 13개 파일(S-11·S-12는 #67에서 추가). 중복 id 0, 연결 안 된 `label for` 0, 연결 안 된 `aria-describedby`·`aria-controls` 0, 깨진 내부 링크 0, 외부 리소스 0(Figma 링크 제외).
 - **브라우저 렌더링:** 로컬 Chrome 헤드리스로 PC 1480px(S-03, S-07, S-08, S-10)와 모바일 375px(S-01, S-04, S-07, S-10) 화면을 찍어 확인했다. 375px 가로 넘침과 세그먼트 버튼 글자 끊김을 고쳤다. 키보드 조작·스크린리더 동작은 **미검증**이다.
 - **모바일 Figma:** 02 페이지의 모바일 프레임은 Codex 초안 그대로이며 v2 컴포넌트로 다시 그리지 않았다. 모바일 구현 기준은 HTML(375px 반응형)이다.
 - **앱 검사:** `npm run lint` / `npm test` / `npm run build` 결과는 [개발 인계](../design/handoff/system.md)의 "확인 결과"에 적었다. 이번 작업은 디자인 파일만 바꿨다.
